@@ -14,9 +14,10 @@ export function IntakeView({
   const started = new Date(incident.started_at);
   const hhmm = `${String(started.getUTCHours()).padStart(2, "0")}:${String(started.getUTCMinutes()).padStart(2, "0")}`;
   return (
-    <main style={{ padding: "26px 28px 40px", maxWidth: 1180, width: "100%", margin: "0 auto" }}>
+    <main className="il-main il-main-intake">
       {/* incident banner */}
       <div
+        className="il-intake-banner"
         style={{
           display: "flex",
           alignItems: "center",
@@ -39,8 +40,8 @@ export function IntakeView({
             flex: "none",
           }}
         />
-        <div style={{ flex: 1 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <span
               style={{
                 fontSize: 10,
@@ -55,9 +56,9 @@ export function IntakeView({
             >
               {incident.severity}
             </span>
-            <span style={{ fontSize: 15, fontWeight: 600 }}>{incident.title}</span>
+            <span style={{ fontSize: 15, fontWeight: 600, overflowWrap: "anywhere" }}>{incident.title}</span>
           </div>
-          <div style={{ fontSize: 12, color: C.muted, marginTop: 4, fontFamily: FONT.mono }}>
+          <div className="il-wrap-anywhere" style={{ fontSize: 12, color: C.muted, marginTop: 4, fontFamily: FONT.mono }}>
             opened {hhmm} UTC · auto-paged from PagerDuty · {incident.services.length} services touched
           </div>
         </div>
@@ -69,7 +70,7 @@ export function IntakeView({
 
       <SectionLabel>ATTACHED EVIDENCE</SectionLabel>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: 14 }}>
+      <div className="il-intake-grid">
         {/* dashboard screenshot */}
         <Card>
           <Row>
@@ -140,7 +141,7 @@ export function IntakeView({
             }}
           >
             {INTAKE_LOG_LINES.map((ln, i) => (
-              <div key={i} style={{ whiteSpace: "nowrap" }}>
+              <div key={i} className="il-wrap-anywhere" style={{ whiteSpace: "pre-wrap" }}>
                 <span style={{ color: "#454c5a" }}>{ln.ts}</span>{" "}
                 <span style={{ color: ln.color }}>{ln.lvl}</span>{" "}
                 <span style={{ color: C.muted }}>{ln.msg}</span>
@@ -179,6 +180,7 @@ export function IntakeView({
 
       {/* CTA */}
       <div
+        className="il-dispatch-panel"
         style={{
           display: "flex",
           alignItems: "center",
@@ -190,7 +192,7 @@ export function IntakeView({
           padding: "16px 20px",
         }}
       >
-        <div>
+        <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 14, fontWeight: 600 }}>Dispatch the swarm</div>
           <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>
             5 specialist agents analyze every input in parallel — typically resolved in seconds.
@@ -241,6 +243,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 function Card({ children }: { children: React.ReactNode }) {
   return (
     <div
+      className="il-card"
       style={{
         background: C.panel,
         border: `1px solid ${C.border2}`,

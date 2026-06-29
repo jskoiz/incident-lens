@@ -318,6 +318,7 @@ export default function Page() {
 
   return (
     <div
+      className="il-app-shell"
       style={{
         minHeight: "100vh",
         background: C.bgGrad,
@@ -343,6 +344,7 @@ export default function Page() {
       {view === "speed" && <SpeedView cerTotalMs={r.totalMs ?? 4200} />}
 
       <footer
+        className="il-footer"
         style={{
           marginTop: "auto",
           padding: "14px 22px",

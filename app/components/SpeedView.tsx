@@ -93,9 +93,9 @@ export function SpeedView({ cerTotalMs }: { cerTotalMs: number }) {
   const multiple = (baseTotal / cerTotal).toFixed(1);
 
   return (
-    <main style={{ padding: "24px 28px 40px", maxWidth: 1180, width: "100%", margin: "0 auto" }}>
-      <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginBottom: 20, gap: 16 }}>
-        <div>
+    <main className="il-main il-main-speed">
+      <div className="il-speed-header" style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", marginBottom: 20, gap: 16 }}>
+        <div style={{ minWidth: 0 }}>
           <div
             style={{
               fontSize: 11,
@@ -131,9 +131,10 @@ export function SpeedView({ cerTotalMs }: { cerTotalMs: number }) {
         </button>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, alignItems: "start" }}>
+      <div className="il-speed-grid">
         {/* cerebras */}
         <div
+          className="il-race-card"
           style={{
             background: "linear-gradient(180deg,rgba(255,122,69,.08),rgba(255,122,69,0))",
             border: "1px solid rgba(255,122,69,.30)",
@@ -144,13 +145,13 @@ export function SpeedView({ cerTotalMs }: { cerTotalMs: number }) {
             gap: 15,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div className="il-race-card-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
             <span style={{ fontSize: 14, fontWeight: 700 }}>
               Gemma 4 31B · <span style={{ color: C.orange }}>Cerebras</span>
             </span>
             <StatusPill color={cerStatusColor}>{cerStatus}</StatusPill>
           </div>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
+          <div className="il-race-metric" style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
             <span style={{ fontFamily: FONT.mono, fontSize: 40, fontWeight: 700, color: C.orange, lineHeight: 1 }}>
               {cerElapsed}
               <span style={{ fontSize: 18, color: "#8a5a44" }}>s</span>
@@ -175,6 +176,7 @@ export function SpeedView({ cerTotalMs }: { cerTotalMs: number }) {
 
         {/* baseline */}
         <div
+          className="il-race-card"
           style={{
             background: C.panel,
             border: `1px solid ${C.border2}`,
@@ -185,11 +187,11 @@ export function SpeedView({ cerTotalMs }: { cerTotalMs: number }) {
             gap: 15,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div className="il-race-card-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
             <span style={{ fontSize: 14, fontWeight: 700, color: C.muted2 }}>Baseline · GPU provider</span>
             <StatusPill color={C.muted}>GENERATING</StatusPill>
           </div>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
+          <div className="il-race-metric" style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
             <span style={{ fontFamily: FONT.mono, fontSize: 40, fontWeight: 700, color: C.muted, lineHeight: 1 }}>
               {(t / 1000).toFixed(1)}
               <span style={{ fontSize: 18, color: C.faint2 }}>s</span>
@@ -211,7 +213,7 @@ export function SpeedView({ cerTotalMs }: { cerTotalMs: number }) {
         </div>
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 13, marginTop: 24 }}>
+      <div className="il-speed-summary" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 13, marginTop: 24 }}>
         <div style={{ fontFamily: FONT.mono, fontSize: 32, fontWeight: 700, color: C.green }}>{multiple}×</div>
         <div style={{ fontSize: 13, color: C.muted2, lineHeight: 1.45 }}>
           faster to root cause + fix.
@@ -227,7 +229,7 @@ function RaceRows({ rows, spinnerColor, spinSpeed }: { rows: RaceRow[]; spinnerC
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 4 }}>
       {rows.map((row) => (
-        <div key={row.name} style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div key={row.name} style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
           <span style={{ width: 16, height: 16, display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
             {row.done ? (
               <span style={{ color: C.green, fontSize: 13 }}>✓</span>
@@ -250,7 +252,7 @@ function RaceRows({ rows, spinnerColor, spinSpeed }: { rows: RaceRow[]; spinnerC
           <span style={{ fontSize: 12, color: row.nameColor, fontFamily: FONT.mono, width: 84, flex: "none" }}>
             {row.name}
           </span>
-          <span style={{ flex: 1, height: 4, background: C.panelAlt, borderRadius: 2, overflow: "hidden" }}>
+          <span style={{ flex: 1, minWidth: 34, height: 4, background: C.panelAlt, borderRadius: 2, overflow: "hidden" }}>
             <span
               style={{ display: "block", height: "100%", width: row.pct, background: row.barColor, transition: "width .12s linear" }}
             />

@@ -8,12 +8,93 @@ html,
 body {
   margin: 0;
   padding: 0;
+  width: 100%;
+  overflow-x: clip;
   background: #0a0c10;
   color: #e7eaf0;
   font-family: var(--font-plex-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
+img,
+svg,
+video {
+  max-width: 100%;
+}
 button {
   font-family: inherit;
+}
+.il-app-shell {
+  min-width: 0;
+}
+.il-main {
+  width: 100%;
+  margin: 0 auto;
+}
+.il-main-intake,
+.il-main-speed {
+  max-width: min(1180px, 100%);
+}
+.il-main-analysis {
+  max-width: min(1320px, 100%);
+}
+.il-main-intake {
+  padding: 26px 28px 40px;
+}
+.il-main-analysis {
+  padding: 22px 28px 44px;
+}
+.il-main-speed {
+  padding: 24px 28px 40px;
+}
+.il-topbar,
+.il-analysis-controls,
+.il-speed-header,
+.il-footer {
+  min-width: 0;
+}
+.il-brand,
+.il-topbar nav,
+.il-metrics,
+.il-analysis-controls > *,
+.il-speed-header > *,
+.il-footer > * {
+  min-width: 0;
+}
+.il-intake-banner,
+.il-dispatch-panel,
+.il-vision-panel,
+.il-speed-summary {
+  min-width: 0;
+}
+.il-intake-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.il-card,
+.il-agent-card,
+.il-race-card {
+  min-width: 0;
+}
+.il-agent-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+.il-commander-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 13px;
+}
+.il-speed-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.il-command-line,
+.il-wrap-anywhere {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 @keyframes ilPulse {
   0%,
@@ -65,4 +146,123 @@ button {
 .il-btn-ghost:hover {
   border-color: #3a4350 !important;
   color: #fff !important;
+}
+
+@media (max-width: 1050px) {
+  .il-topbar {
+    flex-wrap: wrap;
+  }
+  .il-topbar nav {
+    margin-left: 0;
+  }
+  .il-metrics {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .il-agent-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 820px) {
+  .il-main-intake,
+  .il-main-analysis,
+  .il-main-speed {
+    padding: 18px 16px 32px;
+  }
+  .il-intake-grid,
+  .il-speed-grid,
+  .il-commander-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .il-agent-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .il-intake-banner,
+  .il-dispatch-panel,
+  .il-speed-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .il-dispatch-panel .il-btn-primary,
+  .il-speed-header .il-btn-ghost {
+    width: 100%;
+    justify-content: center;
+  }
+  .il-vision-panel {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .il-vision-shot {
+    width: 100% !important;
+    max-width: 360px;
+  }
+  .il-speed-summary {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  .il-footer {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 560px) {
+  .il-main-intake,
+  .il-main-analysis,
+  .il-main-speed {
+    padding: 14px 12px 28px;
+  }
+  .il-topbar {
+    gap: 10px;
+    padding: 11px 12px;
+  }
+  .il-brand {
+    flex: 1 1 190px;
+  }
+  .il-topbar nav {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+  }
+  .il-topbar nav button {
+    flex: 1 0 auto;
+  }
+  .il-metrics {
+    order: 4;
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .il-metrics > div {
+    flex: 1 1 auto;
+  }
+  .il-analysis-controls {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .il-analysis-controls > button {
+    width: 100%;
+  }
+  .il-agent-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .il-agent-card {
+    min-height: 188px;
+  }
+  .il-commander-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .il-commander-confidence {
+    text-align: left !important;
+  }
+  .il-race-card-header,
+  .il-race-metric {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .il-footer {
+    padding: 12px;
+  }
 }

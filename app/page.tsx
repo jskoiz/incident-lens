@@ -7,8 +7,16 @@ import { SpeedView } from "./components/SpeedView";
 import { AgentVM, AgentStatus } from "./components/vm";
 import { C, FONT } from "@/lib/theme";
 import { AGENT_META } from "@/lib/agents";
-import { SAMPLE_INCIDENT } from "@/lib/sampleIncident";
-import { AgentId, AnalyzeEvent, CerebrasTimeInfo, CerebrasUsage, CommanderPlan, RunMode } from "@/lib/types";
+import { createSampleIncident, SAMPLE_DASHBOARD_PATH } from "@/lib/sampleIncident";
+import {
+  AgentId,
+  AnalyzeEvent,
+  CerebrasTimeInfo,
+  CerebrasUsage,
+  CommanderPlan,
+  IncidentPacket,
+  RunMode,
+} from "@/lib/types";
 
 type View = "intake" | "analysis" | "speed";
 
@@ -43,6 +51,15 @@ interface RunRec {
 }
 
 const ORDER: AgentId[] = ["vision", "log", "runbook", "risk", "commander"];
+
+function readBlobAsDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error("Unable to read image"));
+    reader.readAsDataURL(blob);
+  });
+}
 
 function emptyAgents(): Record<AgentId, AgentRec> {
   return ORDER.reduce(
@@ -147,6 +164,9 @@ function deriveAgentVM(id: AgentId, rec: AgentRec, now: number): AgentVM {
 
 export default function Page() {
   const [view, setView] = useState<View>("intake");
+  const [incident, setIncident] = useState<IncidentPacket | null>(null);
+  const [sampleLoading, setSampleLoading] = useState(true);
+  const [sampleError, setSampleError] = useState<string | null>(null);
   const [, setFrame] = useState(0);
   const agentsRef = useRef<Record<AgentId, AgentRec>>(emptyAgents());
   const runRef = useRef<RunRec>(emptyRun());
@@ -249,10 +269,31 @@ export default function Page() {
     }
   }, []);
 
+  const resetSampleIncident = useCallback(async () => {
+    setSampleLoading(true);
+    setSampleError(null);
+    try {
+      const res = await fetch(SAMPLE_DASHBOARD_PATH);
+      if (!res.ok) throw new Error(`sample image returned ${res.status}`);
+      const dataUrl = await readBlobAsDataUrl(await res.blob());
+      setIncident(createSampleIncident(dataUrl));
+    } catch (err) {
+      setSampleError(String(err instanceof Error ? err.message : err));
+    } finally {
+      setSampleLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void resetSampleIncident();
+  }, [resetSampleIncident]);
+
   const run = useCallback(async () => {
+    if (!incident) return;
     abortRef.current?.abort();
     const ac = new AbortController();
     abortRef.current = ac;
+    const packet = incident;
 
     agentsRef.current = emptyAgents();
     runRef.current = { ...emptyRun(), running: true, startedAt: Date.now() };
@@ -264,7 +305,7 @@ export default function Page() {
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ packet: SAMPLE_INCIDENT }),
+        body: JSON.stringify({ packet }),
         signal: ac.signal,
       });
       if (!res.body) throw new Error("no stream");
@@ -295,7 +336,7 @@ export default function Page() {
       runRef.current.running = false;
       bump();
     }
-  }, [applyEvent, bump, startLoop]);
+  }, [applyEvent, bump, incident, startLoop]);
 
   useEffect(() => {
     return () => {
@@ -348,13 +389,39 @@ export default function Page() {
     >
       <TopBar view={view} setView={setView} showSpeedTab aggTokps={aggLabel} elapsed={elapsed} />
 
-      {view === "intake" && <IntakeView incident={SAMPLE_INCIDENT} onRun={run} />}
-      {view === "analysis" && (
+      {view === "intake" &&
+        (incident ? (
+          <IntakeView
+            incident={incident}
+            onIncidentChange={setIncident}
+            onRun={run}
+            onResetSample={resetSampleIncident}
+            sampleLoading={sampleLoading}
+            sampleError={sampleError}
+          />
+        ) : (
+          <main style={{ padding: "26px 28px 40px", maxWidth: 1180, width: "100%", margin: "0 auto" }}>
+            <div
+              style={{
+                background: C.panel,
+                border: `1px solid ${C.border2}`,
+                borderRadius: 12,
+                padding: 18,
+                color: C.muted,
+                fontFamily: FONT.mono,
+                fontSize: 12,
+              }}
+            >
+              {sampleError ? `Sample incident failed to load: ${sampleError}` : "Loading sample incident packet..."}
+            </div>
+          </main>
+        ))}
+      {view === "analysis" && incident && (
         <AnalysisView
           agents={agentVMs}
           run={runVM}
           revealStep={revealStep}
-          severity={SAMPLE_INCIDENT.severity}
+          incident={incident}
           elapsed={elapsed}
           onRerun={run}
         />

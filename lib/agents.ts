@@ -15,7 +15,7 @@ export const SPECIALISTS: AgentId[] = ["vision", "log", "runbook", "risk"];
 
 function packetContext(p: IncidentPacket): string {
   const logs = p.logs
-    .map((l) => `### LOG: ${l.label} (${l.lines ?? l.content.split("\n").length} lines)\n${l.content}`)
+    .map((l) => `### LOG: ${l.label} (${l.content.split("\n").filter(Boolean).length} lines)\n${l.content}`)
     .join("\n\n");
   const runbooks = p.runbooks.map((r) => `### RUNBOOK: ${r.label}\n${r.content}`).join("\n\n");
   const notes = p.notes.map((n) => `### NOTE: ${n.label}\n${n.content}`).join("\n\n");

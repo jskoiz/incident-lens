@@ -1,24 +1,26 @@
 "use client";
 import Image from "next/image";
 import { C, FONT } from "@/lib/theme";
+import { IncidentPacket } from "@/lib/types";
 import { AgentVM, RunVM } from "./vm";
 
 export function AnalysisView({
   agents,
   run,
   revealStep,
-  severity,
+  incident,
   elapsed,
   onRerun,
 }: {
   agents: AgentVM[]; // all 5, in order vision/log/runbook/risk/commander
   run: RunVM;
   revealStep: number;
-  severity: string;
+  incident: IncidentPacket;
   elapsed: string;
   onRerun: () => void;
 }) {
   const vision = agents[0];
+  const screenshot = incident.screenshots[0];
   const visionSeen = vision.status === "running" || vision.status === "done";
   const visionCaption =
     vision.status === "done"
@@ -50,7 +52,7 @@ export function AnalysisView({
           <span style={{ fontSize: 13, fontWeight: 600, color: C.text2, fontFamily: FONT.mono }}>{runLabel}</span>
         </div>
         <span style={{ fontSize: 11, color: C.faint, fontFamily: FONT.mono }}>
-          {severity} · INC-4471 · 5 agents
+          {incident.severity} · {incident.incident_id} · 5 agents
         </span>
         {run.mode && (
           <span
@@ -104,19 +106,38 @@ export function AnalysisView({
         }}
       >
         <div style={{ position: "relative", width: 288, height: 152, flex: "none" }}>
-          <Image
-            src="/sample/dashboard.png"
-            alt="dashboard"
-            fill
-            sizes="288px"
-            style={{
-              objectFit: "cover",
-              objectPosition: "top",
-              borderRadius: 8,
-              border: `1px solid ${C.border}`,
-              display: "block",
-            }}
-          />
+          {screenshot ? (
+            <Image
+              src={screenshot.data_url}
+              alt={screenshot.label}
+              fill
+              unoptimized
+              sizes="288px"
+              style={{
+                objectFit: "cover",
+                objectPosition: "top",
+                borderRadius: 8,
+                border: `1px solid ${C.border}`,
+                display: "block",
+              }}
+            />
+          ) : (
+            <div
+              style={{
+                width: "100%",
+                height: "100%",
+                borderRadius: 8,
+                border: `1px dashed ${C.border2}`,
+                display: "grid",
+                placeItems: "center",
+                color: C.faint,
+                fontFamily: FONT.mono,
+                fontSize: 11,
+              }}
+            >
+              no image attached
+            </div>
+          )}
           {visionSeen && (
             <div
               className="il-fade"
@@ -147,7 +168,7 @@ export function AnalysisView({
                   whiteSpace: "nowrap",
                 }}
               >
-                p95 4.2s · anomaly
+                vision focus
               </span>
             </div>
           )}

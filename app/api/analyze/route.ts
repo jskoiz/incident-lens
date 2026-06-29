@@ -2,11 +2,11 @@ import { NextRequest } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
 import { AgentId, AnalyzeEvent, CerebrasUsage, IncidentPacket } from "@/lib/types";
-import { SAMPLE_INCIDENT } from "@/lib/sampleIncident";
+import { createSampleIncident, SAMPLE_DASHBOARD_MIME_TYPE, SAMPLE_DASHBOARD_PATH } from "@/lib/sampleIncident";
 import { AGENT_META, SPECIALISTS, buildSpecialistPrompt, buildCommanderPrompt } from "@/lib/agents";
 import { ChatMessage, MODEL, StreamStats, hasCredentials, streamChat } from "@/lib/cerebras";
 import { parseCommanderPlan } from "@/lib/commander";
-import { DEMO_AGENT_OUTPUT, DEMO_COMMANDER_PLAN } from "@/lib/demoPlayback";
+import { buildDemoAgentOutput, buildDemoCommanderPlan } from "@/lib/demoPlayback";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,20 +27,10 @@ function extractFinding(text: string, fallback: string): string {
   return lines.length ? lines[lines.length - 1].replace(/^[›!✓\s]+/, "").trim() : fallback;
 }
 
-async function resolveScreenshots(packet: IncidentPacket): Promise<IncidentPacket> {
-  const screenshots = await Promise.all(
-    packet.screenshots.map(async (s) => {
-      if (s.data_url || !s.src_path) return s;
-      try {
-        const file = path.join(process.cwd(), "public", s.src_path.replace(/^\//, ""));
-        const buf = await fs.readFile(file);
-        return { ...s, data_url: `data:${s.mime_type};base64,${buf.toString("base64")}` };
-      } catch {
-        return s; // image missing — Vision degrades to text-only
-      }
-    }),
-  );
-  return { ...packet, screenshots };
+async function loadServerSampleIncident(): Promise<IncidentPacket> {
+  const file = path.join(process.cwd(), "public", SAMPLE_DASHBOARD_PATH.replace(/^\//, ""));
+  const buf = await fs.readFile(file);
+  return createSampleIncident(`data:${SAMPLE_DASHBOARD_MIME_TYPE};base64,${buf.toString("base64")}`);
 }
 
 function addUsage(total: CerebrasUsage | undefined, usage?: CerebrasUsage): CerebrasUsage | undefined {
@@ -55,8 +45,7 @@ function addUsage(total: CerebrasUsage | undefined, usage?: CerebrasUsage): Cere
 
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
-  const incoming: IncidentPacket = body?.packet ?? SAMPLE_INCIDENT;
-  const packet = await resolveScreenshots(incoming);
+  const packet: IncidentPacket = body?.packet ?? (await loadServerSampleIncident());
 
   const stream = new ReadableStream({
     async start(controller) {
@@ -83,10 +72,10 @@ export async function POST(req: NextRequest) {
             mode: "demo",
             model: MODEL,
             baseline_simulated: BASELINE_SIMULATED,
-            reason: `Live inference unavailable (${errorMessage(err).slice(0, 120)}) — playing back recorded sample.`,
+            reason: `Live inference unavailable (${errorMessage(err).slice(0, 120)}) — playing back packet-aware demo output.`,
           });
           totalUsage = undefined;
-          totalTokens = await runDemo(send);
+          totalTokens = await runDemo(send, packet);
         }
       } else {
         send({
@@ -94,9 +83,9 @@ export async function POST(req: NextRequest) {
           mode: "demo",
           model: MODEL,
           baseline_simulated: BASELINE_SIMULATED,
-          reason: "No CEREBRAS_API_KEY configured — playing back recorded sample.",
+          reason: "No CEREBRAS_API_KEY configured — playing back packet-aware demo output.",
         });
-        totalTokens = await runDemo(send);
+        totalTokens = await runDemo(send, packet);
       }
 
       send({
@@ -206,7 +195,7 @@ async function runLive(
     send({ type: "agent_error", agent: "commander", message: errorMessage(err).slice(0, 160) });
     send({
       type: "commander_done",
-      plan: DEMO_COMMANDER_PLAN,
+      plan: buildDemoCommanderPlan(packet),
       latency_ms: Date.now() - cStarted,
       tokps: 0,
       tokens: 0,
@@ -228,13 +217,14 @@ async function runSpecialistSafe(
 
 // ---- Demo path -----------------------------------------------------------
 
-async function runDemo(send: (e: AnalyzeEvent) => void): Promise<number> {
+async function runDemo(send: (e: AnalyzeEvent) => void, packet: IncidentPacket): Promise<number> {
   let totalTokens = 0;
   const specialists = SPECIALISTS;
+  const demoAgentOutput = buildDemoAgentOutput(packet);
 
   await Promise.all(
     specialists.map(async (agent, idx) => {
-      const out = DEMO_AGENT_OUTPUT[agent as keyof typeof DEMO_AGENT_OUTPUT];
+      const out = demoAgentOutput[agent as keyof typeof demoAgentOutput];
       await sleep(idx * 120);
       send({ type: "agent_start", agent });
       const started = Date.now();
@@ -270,7 +260,7 @@ async function runDemo(send: (e: AnalyzeEvent) => void): Promise<number> {
   totalTokens += ctokens;
   send({
     type: "commander_done",
-    plan: DEMO_COMMANDER_PLAN,
+    plan: buildDemoCommanderPlan(packet),
     latency_ms: Date.now() - cStarted,
     tokps: 2108,
     tokens: ctokens,

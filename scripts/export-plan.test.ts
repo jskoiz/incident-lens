@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { buildDemoCommanderPlan } from "../lib/demoPlayback";
 import { buildPlanMarkdownFilename, exportPlanMarkdown } from "../lib/exportPlan";
-import { createSampleIncident } from "../lib/sampleIncident";
+import { DEFAULT_SAMPLE_INCIDENT_ID, getSampleIncidentDefinition } from "../lib/sampleIncident";
 
 const generatedAt = "2026-06-29T08:00:00.000Z";
-const incident = createSampleIncident("data:image/png;base64,example");
+const sample = getSampleIncidentDefinition(DEFAULT_SAMPLE_INCIDENT_ID);
+const incident = sample.createPacket("data:image/png;base64,example");
 const plan = buildDemoCommanderPlan(incident);
 
 const demoMarkdown = exportPlanMarkdown({

@@ -45,21 +45,23 @@ npm run capture
 
 - `exports/run-<mode>.ndjson` — the raw streamed event log.
 - `exports/run-<mode>.summary.json` — mode, model, total runtime, token totals,
-  whether tokens were provider-reported or estimated, and per-agent
-  latency/throughput/usage/`time_info`.
+  measured first-token latency/TTFT for live streams, token totals, whether
+  tokens were provider-reported or estimated, and per-agent
+  latency/TTFT/throughput/usage/`time_info`.
 
 It loads the same local `.env` files that Next uses, passes that environment
 through unchanged, and reports only whether `CEREBRAS_API_KEY` is available to
 the server. The final captured mode is taken from the streamed `run_start` event,
 so the console cannot pre-claim `demo` or `live` before the server decides. With
-a usable key it captures a `live` run with measured Cerebras latency and any
-provider `usage` / `time_info`; without a key, or if live inference fails, it
-captures a clearly labeled `demo` playback run.
+a usable key it captures a `live` run with measured Cerebras latency, first-token
+latency/TTFT, and any provider `usage` / `time_info`; without a key, or if live
+inference fails, it captures a clearly labeled `demo` playback run.
 
 The script never prints or stores the API key or request bodies. `exports/` is
 git-ignored; attach a `live` summary to a submission manually if you want to
-share measured proof. Use this to produce the latency/token evidence judges can
-inspect.
+share measured proof. Demo playback may include playback first-chunk timing for
+UI proof, but it is labeled `demo_playback` and is not provider TTFT. Use this to
+produce the latency/token evidence judges can inspect.
 
 Token counts have two possible meanings:
 
@@ -73,6 +75,16 @@ The Speed view has mixed proof semantics by design: the Cerebras bars replay the
 completed run's per-agent latencies when the captured or browser run is live;
 the GPU baseline remains a simulated estimate and is not a second provider
 benchmark.
+
+## Stream Hardening
+
+The analyze route forwards the browser request cancellation signal into live
+`streamChat` calls. The Cerebras client applies a conservative per-attempt stream
+timeout and one retry for pre-stream transport failures, including 429 and 5xx
+responses. Once a response stream has been accepted, it does not retry failures:
+retrying mid-stream could duplicate user-visible tokens or blur the live/demo
+boundary. A mid-stream failure marks the affected live agent as failed or degrades
+the Commander plan rather than replaying output.
 
 ## Live Cerebras Validation
 

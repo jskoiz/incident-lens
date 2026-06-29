@@ -72,9 +72,15 @@ function summarize(events) {
     events.filter((e) => e.type === "agent_done").map((e) => [e.agent, e]),
   );
   const commander = events.find((e) => e.type === "commander_done");
+  const completionEvents = [...doneByAgent.values(), ...(commander ? [commander] : [])];
+  const ttftValues = completionEvents
+    .map((e) => e.ttft_ms)
+    .filter((value) => Number.isFinite(value));
   const agents = [...doneByAgent.values()].map((e) => ({
     agent: e.agent,
     latency_ms: e.latency_ms,
+    ttft_ms: e.ttft_ms ?? null,
+    ttft_source: e.ttft_source ?? null,
     tokps: e.tokps,
     tokens: e.tokens,
     tokens_estimated: e.tokens_estimated ?? null,
@@ -87,6 +93,8 @@ function summarize(events) {
     model: runStart?.model ?? null,
     baseline_simulated: runDone?.baseline_simulated ?? null,
     total_ms: runDone?.total_ms ?? null,
+    first_token_ms: ttftValues.length ? Math.min(...ttftValues) : null,
+    first_token_source: ttftValues.length ? completionEvents.find((e) => e.ttft_ms === Math.min(...ttftValues))?.ttft_source ?? null : null,
     total_tokens: runDone?.total_tokens ?? null,
     tokens_estimated: runDone?.tokens_estimated ?? null,
     usage: runDone?.usage ?? null,
@@ -95,6 +103,8 @@ function summarize(events) {
     commander: commander
       ? {
           latency_ms: commander.latency_ms,
+          ttft_ms: commander.ttft_ms ?? null,
+          ttft_source: commander.ttft_source ?? null,
           tokps: commander.tokps,
           tokens: commander.tokens,
           tokens_estimated: commander.tokens_estimated ?? null,

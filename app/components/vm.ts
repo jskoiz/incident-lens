@@ -1,4 +1,4 @@
-import { AgentId, CerebrasTimeInfo, CerebrasUsage, CommanderPlan, RunMode } from "@/lib/types";
+import { AgentId, CerebrasTimeInfo, CerebrasUsage, CommanderPlan, RunMode, TtftSource } from "@/lib/types";
 
 export type AgentStatus = "idle" | "queued" | "running" | "done" | "error";
 
@@ -22,6 +22,8 @@ export interface AgentVM {
   error?: string;
   tokps?: number;
   latencyMs?: number;
+  ttftMs?: number;
+  ttftSource?: TtftSource;
   tokens: number;
   tokensEstimated?: boolean;
   usage?: CerebrasUsage;

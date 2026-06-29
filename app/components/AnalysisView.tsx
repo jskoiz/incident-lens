@@ -26,10 +26,10 @@ export function AnalysisView({
   const visionCaption =
     vision.status === "done"
       ? vision.finding ||
-        "Read the dashboard screenshot — localized the visible incident anomaly."
+        "Read the dashboard screenshot and located the anomaly."
       : vision.status === "running"
-        ? "Reading dashboard screenshot — scanning latency panels and status tiles…"
-        : "Awaiting run — drop a Grafana or status-page screenshot above.";
+        ? "Reading the dashboard — checking latency panels and status tiles."
+        : "Drop a Grafana or status-page screenshot above to start.";
 
   const baselineRunning = run.baseline?.status === "running";
   const baselineComplete = run.baseline?.status === "complete";
@@ -294,7 +294,7 @@ export function AnalysisView({
               </div>
               {run.commanderDegraded && (
                 <div style={{ fontSize: 10, color: C.muted, fontFamily: FONT.mono, marginTop: 3 }}>
-                  ⚠ commander call failed — showing deterministic fallback plan
+                  ⚠ Commander call failed — showing fallback plan
                 </div>
               )}
             </div>
@@ -474,7 +474,7 @@ export function AnalysisView({
                 }}
               >
                 <div style={{ marginBottom: 11 }}>
-                  <Label color={C.muted}>COMMANDS / CHECKS TO RUN NEXT</Label>
+                  <Label color={C.muted}>COMMANDS TO RUN NEXT</Label>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {plan.commands.map((c, i) => (

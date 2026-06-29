@@ -4,10 +4,6 @@ import type { RunMode } from "@/lib/types";
 import { C, FONT } from "@/lib/theme";
 import type { AgentVM } from "./vm";
 
-interface Stage {
-  name: string;
-  t: number;
-}
 interface RaceRow {
   name: string;
   done: boolean;
@@ -17,37 +13,77 @@ interface RaceRow {
   barColor: string;
   nameColor: string;
 }
+interface Seg {
+  name: string;
+  start: number;
+  end: number;
+}
 
-const STAGES: Stage[] = [
-  { name: "Vision", t: 1600 },
-  { name: "Log", t: 2900 },
-  { name: "Runbook", t: 2200 },
-  { name: "Risk", t: 3600 },
-  { name: "Commander", t: 4200 },
-];
-const FREEZE = 9000;
+const AGENT_ORDER = ["vision", "log", "runbook", "risk", "commander"] as const;
+const AGENT_LABEL: Record<string, string> = {
+  vision: "Vision",
+  log: "Log",
+  runbook: "Runbook",
+  risk: "Risk",
+  commander: "Commander",
+};
+const BASELINE_TOTAL_MS = 38600; // simulated slow-GPU full-report time
+const BASELINE_TOKPS = 95; // simulated baseline throughput
+const ANIM_MS = 3800; // real-time duration of the race animation
 
-function buildRows(t: number, factor: number, doneColor: string, dimDone: boolean): RaceRow[] {
-  let prev = 0;
-  const rows: RaceRow[] = [];
-  for (const a of STAGES) {
-    const thr = a.t * factor;
-    const span = thr - prev;
-    const done = t >= thr;
-    const active = !done && t > prev;
-    const pct = done ? 100 : t <= prev ? 0 : Math.min(100, ((t - prev) / span) * 100);
-    rows.push({
-      name: a.name,
+function segRows(t: number, segs: Seg[], doneColor: string, dimDone: boolean): RaceRow[] {
+  return segs.map((s) => {
+    const done = t >= s.end;
+    const active = !done && t >= s.start;
+    const span = Math.max(1, s.end - s.start);
+    const pct = done ? 100 : t <= s.start ? 0 : Math.min(100, ((t - s.start) / span) * 100);
+    return {
+      name: s.name,
       done,
       active,
       pending: !done && !active,
       pct: pct.toFixed(0) + "%",
       barColor: done ? doneColor : "#39414f",
       nameColor: done ? (dimDone ? C.muted2 : C.text) : active ? C.text2 : C.faint2,
-    });
-    prev = thr;
+    };
+  });
+}
+
+// Cerebras race driven by REAL per-agent latencies once a run completes. The
+// timeline mirrors the orchestrator: Vision first, then Log/Runbook/Risk in
+// parallel, then Commander, finishing at the real total runtime. Falls back to
+// an even synthetic split only before any run (no measured latencies yet).
+function cerebrasSegs(agents: AgentVM[], cerTotal: number): { segs: Seg[]; real: boolean } {
+  const lat = (id: string) => {
+    const a = agents.find((x) => x.id === id);
+    return a && a.latencyMs ? a.latencyMs : 0;
+  };
+  const haveReal = AGENT_ORDER.every((id) => lat(id) > 0);
+  if (!haveReal) {
+    const u = cerTotal / AGENT_ORDER.length;
+    return {
+      real: false,
+      segs: AGENT_ORDER.map((id, i) => ({ name: AGENT_LABEL[id], start: i * u, end: (i + 1) * u })),
+    };
   }
-  return rows;
+  const lv = Math.min(lat("vision"), cerTotal);
+  const specEnd = Math.min(lv + Math.max(lat("log"), lat("runbook"), lat("risk")), Math.max(lv, cerTotal - 1));
+  const clampEnd = (e: number) => Math.min(e, cerTotal);
+  return {
+    real: true,
+    segs: [
+      { name: "Vision", start: 0, end: lv },
+      { name: "Log", start: lv, end: clampEnd(lv + lat("log")) },
+      { name: "Runbook", start: lv, end: clampEnd(lv + lat("runbook")) },
+      { name: "Risk", start: lv, end: clampEnd(lv + lat("risk")) },
+      { name: "Commander", start: specEnd, end: cerTotal },
+    ],
+  };
+}
+
+function baselineSegs(): Seg[] {
+  const u = BASELINE_TOTAL_MS / AGENT_ORDER.length;
+  return AGENT_ORDER.map((id, i) => ({ name: AGENT_LABEL[id], start: i * u, end: (i + 1) * u }));
 }
 
 export function SpeedView({
@@ -55,6 +91,7 @@ export function SpeedView({
   mode,
   model,
   totalTokens,
+  tokensEstimated,
   agents,
   baselineSimulated,
 }: {
@@ -62,11 +99,12 @@ export function SpeedView({
   mode: RunMode | null;
   model?: string;
   totalTokens: number;
+  tokensEstimated?: boolean;
   agents: AgentVM[];
   baselineSimulated: boolean;
 }) {
   const cerTotal = Math.max(1500, Math.round(cerTotalMs || 4200));
-  const baseTotal = 38600;
+  const baseTotal = BASELINE_TOTAL_MS;
   const [raceT, setRaceT] = useState(0);
   const startRef = useRef(0);
   const rafRef = useRef<number | null>(null);
@@ -76,8 +114,8 @@ export function SpeedView({
     setRaceT(0);
     const tick = () => {
       const rt = Date.now() - startRef.current;
-      if (rt > FREEZE) {
-        setRaceT(FREEZE);
+      if (rt >= ANIM_MS) {
+        setRaceT(ANIM_MS);
         return;
       }
       setRaceT(rt);
@@ -93,13 +131,15 @@ export function SpeedView({
     };
   }, [cerTotal, start]);
 
-  const t = raceT;
-  const cerScale = cerTotal / 4200; // stretch/compress stage thresholds to real total
-  const cerRows = buildRows(t, cerScale, C.orange, false);
+  // One clock in *simulated* milliseconds (0 → baseTotal) so both sides' shown
+  // times stay internally consistent: Cerebras finishes at its real total and
+  // freezes; the simulated baseline runs out to ~38.6s.
+  const t = (raceT / ANIM_MS) * baseTotal;
+  const { segs: cerSegs, real: cerReal } = cerebrasSegs(agents, cerTotal);
+  const cerRows = segRows(t, cerSegs, C.orange, false);
   const cerDone = t >= cerTotal;
   const cerDoneN = cerRows.filter((r) => r.done).length;
-  const f = baseTotal / 4200;
-  const baseRows = buildRows(t, f, C.green, true);
+  const baseRows = segRows(t, baselineSegs(), C.green, true);
   const baseDoneN = baseRows.filter((r) => r.done).length;
 
   const isLive = mode === "live";
@@ -111,10 +151,12 @@ export function SpeedView({
     : isDemo
       ? "Demo playback vs simulated GPU baseline"
       : "Run analysis to populate speed proof";
-  const telemetrySource = isLive ? "measured" : isDemo ? "playback" : "pending";
+  const telemetrySource = isLive ? (tokensEstimated ? "estimated" : "measured") : isDemo ? "playback" : "pending";
+  const speedNote = isDemo ? "playback" : tokensEstimated ? "est" : "";
   const cerStatus = cerDone ? (isDemo ? "PLAYBACK READY" : "REPORT READY") : "REPLAYING";
   const cerStatusColor = cerDone ? C.green : C.orange;
   const cerElapsed = (Math.min(t, cerTotal) / 1000).toFixed(1);
+  const baseElapsed = (Math.min(t, baseTotal) / 1000).toFixed(1);
   const measuredTokps = totalTokens > 0 ? Math.max(1, Math.round(totalTokens / (cerTotal / 1000))) : 0;
   const cerTokps = measuredTokps ? measuredTokps.toLocaleString() : "pending";
   const multiple = (baseTotal / cerTotal).toFixed(1);
@@ -229,6 +271,7 @@ export function SpeedView({
             {cerDone
               ? `All 5 agents complete · full action plan in ${(cerTotal / 1000).toFixed(1)}s`
               : `${cerDoneN} of 5 agents complete`}
+            {cerReal ? " · bars reflect measured per-agent latency" : ""}
           </div>
         </div>
 
@@ -251,10 +294,10 @@ export function SpeedView({
           </div>
           <div className="il-race-metric" style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
             <span style={{ fontFamily: FONT.mono, fontSize: 40, fontWeight: 700, color: C.muted, lineHeight: 1 }}>
-              {(t / 1000).toFixed(1)}
+              {baseElapsed}
               <span style={{ fontSize: 18, color: C.faint2 }}>s</span>
             </span>
-            <span style={{ fontFamily: FONT.mono, fontSize: 12, color: C.faint2 }}>95 tok/s simulated</span>
+            <span style={{ fontFamily: FONT.mono, fontSize: 12, color: C.faint2 }}>{BASELINE_TOKPS} tok/s simulated</span>
           </div>
           <RaceRows rows={baseRows} spinnerColor={C.muted} spinSpeed={1.1} />
           <div
@@ -266,7 +309,7 @@ export function SpeedView({
               borderTop: `1px solid ${C.border}`,
             }}
           >
-            {baseDoneN} of 5 complete · simulated ~38.6s to full report
+            {baseDoneN} of 5 complete · simulated ~{(baseTotal / 1000).toFixed(1)}s to full report
           </div>
         </div>
       </div>
@@ -299,7 +342,9 @@ export function SpeedView({
               {agent.name}
             </div>
             <div>{agent.latencyMs ? `${(agent.latencyMs / 1000).toFixed(1)}s` : "latency pending"}</div>
-            <div>{agent.tokps ? `${agent.tokps.toLocaleString()} tok/s` : "tok/s pending"}</div>
+            <div>
+              {agent.tokps ? `${agent.tokps.toLocaleString()} tok/s${speedNote ? ` ${speedNote}` : ""}` : "tok/s pending"}
+            </div>
           </div>
         ))}
       </div>

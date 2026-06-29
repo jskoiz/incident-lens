@@ -57,9 +57,11 @@ export async function POST(req: NextRequest) {
       let mode: "live" | "demo" = live ? "live" : "demo";
       let totalTokens = 0;
       let totalUsage: CerebrasUsage | undefined;
+      let tokensEstimated = false;
       const recordStats = (stats: StreamStats) => {
         totalTokens += stats.tokens;
         totalUsage = addUsage(totalUsage, stats.usage);
+        if (stats.tokens_estimated) tokensEstimated = true;
       };
 
       if (mode === "live") {
@@ -93,6 +95,7 @@ export async function POST(req: NextRequest) {
         total_ms: Date.now() - runStart,
         total_tokens: Math.round(totalTokens),
         baseline_simulated: BASELINE_SIMULATED,
+        tokens_estimated: mode === "live" ? tokensEstimated : undefined,
         usage: totalUsage,
       });
       controller.close();
@@ -151,6 +154,7 @@ async function runLive(
       latency_ms: stats.latency_ms,
       tokps: stats.tokps,
       tokens: stats.tokens,
+      tokens_estimated: stats.tokens_estimated,
       usage: stats.usage,
       time_info: stats.time_info,
     });
@@ -188,17 +192,22 @@ async function runLive(
       latency_ms: stats.latency_ms,
       tokps: stats.tokps,
       tokens: stats.tokens,
+      tokens_estimated: stats.tokens_estimated,
       usage: stats.usage,
       time_info: stats.time_info,
     });
   } catch (err: unknown) {
     send({ type: "agent_error", agent: "commander", message: errorMessage(err).slice(0, 160) });
+    // Live specialists succeeded but the Commander call failed: fall back to a
+    // deterministic plan, and flag it as degraded so the UI never presents it as
+    // a fully live synthesis.
     send({
       type: "commander_done",
       plan: buildDemoCommanderPlan(packet),
       latency_ms: Date.now() - cStarted,
       tokps: 0,
       tokens: 0,
+      degraded: true,
     });
   }
 }

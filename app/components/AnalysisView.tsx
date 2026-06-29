@@ -234,6 +234,11 @@ export function AnalysisView({
                   ? `merged Vision · Log · Runbook · Risk → resolved in ${elapsed}s · ${run.totalTokens.toLocaleString()} tokens`
                   : "merging findings from 4 agents…"}
               </div>
+              {run.commanderDegraded && (
+                <div style={{ fontSize: 10, color: C.amber, fontFamily: FONT.mono, marginTop: 3 }}>
+                  ⚠ commander call failed — showing deterministic fallback plan
+                </div>
+              )}
             </div>
             <div className="il-commander-confidence" style={{ textAlign: "right" }}>
               <div style={{ fontSize: 9, color: C.faint, fontFamily: FONT.mono, letterSpacing: ".08em" }}>
@@ -426,6 +431,17 @@ function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM
   const modeText =
     run.mode === "live" ? "LIVE INFERENCE" : run.mode === "demo" ? "DEMO PLAYBACK" : "WAITING FOR FIRST TOKEN";
   const modeColor = run.mode === "live" ? C.green : run.mode === "demo" ? C.amber : C.faint;
+  // Per-agent throughput qualifier: demo numbers are playback; live numbers are
+  // "est" until the provider returns a usage chunk.
+  const telemetryNote = run.mode === "demo" ? "playback" : run.tokensEstimated ? "est" : "";
+  const proofCaption =
+    run.mode === "live"
+      ? run.tokensEstimated
+        ? "live Cerebras run · latency measured; token counts estimated (no usage in stream)"
+        : "live Cerebras telemetry — measured per agent; no second-provider call"
+      : run.mode === "demo"
+        ? "deterministic demo playback — figures below are simulated, not measured"
+        : "awaiting first token…";
   const runtime = run.done && run.totalMs ? formatMs(run.totalMs) : `${elapsed}s`;
   const totalTokens =
     typeof run.usage?.total_tokens === "number"
@@ -446,9 +462,7 @@ function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM
     >
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 11 }}>
         <Label color={C.green}>RUN PROOF</Label>
-        <span style={{ fontSize: 10.5, color: C.faint, fontFamily: FONT.mono }}>
-          source-backed telemetry shown to judges; no hidden baseline provider call
-        </span>
+        <span style={{ fontSize: 10.5, color: C.faint, fontFamily: FONT.mono }}>{proofCaption}</span>
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(5,minmax(0,1fr))", gap: 8, marginBottom: 10 }}>
@@ -494,7 +508,9 @@ function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM
               </div>
               <div style={{ fontFamily: FONT.mono, fontSize: 10, color: C.text2, lineHeight: 1.55 }}>
                 <div>latency {formatMs(a.latencyMs)}</div>
-                <div>{a.tokps ? `${a.tokps.toLocaleString()} tok/s` : "tok/s pending"}</div>
+                <div>
+                  {a.tokps ? `${a.tokps.toLocaleString()} tok/s${telemetryNote ? ` ${telemetryNote}` : ""}` : "tok/s pending"}
+                </div>
                 <div style={{ color: C.faint, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                   {usage}
                 </div>

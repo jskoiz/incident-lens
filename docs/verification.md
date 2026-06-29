@@ -47,14 +47,14 @@ Then open `http://localhost:3009`, run the sample incident, and confirm the UI s
 `LIVE INFERENCE`, per-agent latency, token metrics, and a Commander plan. Do not
 paste API keys into shell commands or screenshots.
 
-The repository guide also references the local provisioning probe:
+For a live model-access check, run the app locally and exercise the sample:
 
 ```bash
-node /Users/jk/Documents/Codex/2026-06-27/i-n/outputs/cerebras-provisioning-check.mjs --prompt-key --image --stream
+npm run dev   # open http://localhost:3009, run the sample, confirm LIVE INFERENCE
 ```
 
-Use it only as a local operator check. It prompts for the key and should not be used
-in committed logs or demo recordings.
+The Cerebras key is read from local `.env` server-side only. Never paste it into a
+command, echo it, or include it in committed logs or demo recordings.
 
 ## Browser Smoke
 

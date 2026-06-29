@@ -1,5 +1,6 @@
 "use client";
 import { C, FONT } from "@/lib/theme";
+import type { RunMode } from "@/lib/types";
 
 type View = "intake" | "analysis" | "speed";
 
@@ -9,13 +10,21 @@ export function TopBar({
   showSpeedTab,
   aggTokps,
   elapsed,
+  mode,
+  model,
 }: {
   view: View;
   setView: (v: View) => void;
   showSpeedTab: boolean;
   aggTokps: string;
   elapsed: string;
+  mode: RunMode | null;
+  model?: string;
 }) {
+  // Status dot reflects the actual run state, not a permanent "connected" green.
+  const dotColor = mode === "live" ? C.green : mode === "demo" ? C.amber : C.faint2;
+  const dotTitle = mode === "live" ? "live inference" : mode === "demo" ? "demo playback" : "idle — no run yet";
+  const modelLabel = model || "gemma-4-31b";
   return (
     <header
       className="il-topbar"
@@ -92,8 +101,11 @@ export function TopBar({
             padding: "6px 11px",
           }}
         >
-          <span style={{ width: 7, height: 7, borderRadius: "50%", background: C.green, boxShadow: `0 0 7px ${C.green}` }} />
-          <span style={{ color: C.text2, fontWeight: 500 }}>gemma-4-31b</span>
+          <span
+            title={dotTitle}
+            style={{ width: 7, height: 7, borderRadius: "50%", background: dotColor, boxShadow: `0 0 7px ${dotColor}` }}
+          />
+          <span style={{ color: C.text2, fontWeight: 500 }}>{modelLabel}</span>
           <span style={{ color: C.faint4 }}>on</span>
           <span style={{ color: C.orange, fontWeight: 600 }}>Cerebras</span>
         </div>

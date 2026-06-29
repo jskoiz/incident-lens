@@ -79,6 +79,7 @@ export type AnalyzeEvent =
       latency_ms: number;
       tokps: number;
       tokens: number;
+      tokens_estimated?: boolean;
       usage?: CerebrasUsage;
       time_info?: CerebrasTimeInfo;
     }
@@ -90,6 +91,8 @@ export type AnalyzeEvent =
       latency_ms: number;
       tokps: number;
       tokens: number;
+      tokens_estimated?: boolean;
+      degraded?: boolean;
       usage?: CerebrasUsage;
       time_info?: CerebrasTimeInfo;
     }
@@ -98,6 +101,7 @@ export type AnalyzeEvent =
       total_ms: number;
       total_tokens: number;
       baseline_simulated: boolean;
+      tokens_estimated?: boolean;
       usage?: CerebrasUsage;
     };
 

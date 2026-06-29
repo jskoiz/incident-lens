@@ -27,6 +27,7 @@ interface AgentRec {
   tokps?: number; // measured/reported
   latencyMs?: number;
   tokens: number;
+  tokensEstimated?: boolean;
   usage?: CerebrasUsage;
   timeInfo?: CerebrasTimeInfo;
   startedAt?: number;
@@ -43,8 +44,10 @@ interface RunRec {
   startedAt: number | null;
   totalMs?: number;
   totalTokens: number;
+  tokensEstimated?: boolean;
   usage?: CerebrasUsage;
   commanderStarted: boolean;
+  commanderDegraded?: boolean;
   commanderText: string;
   commanderDoneAt: number | null;
   plan?: CommanderPlan;
@@ -156,6 +159,7 @@ function deriveAgentVM(id: AgentId, rec: AgentRec, now: number): AgentVM {
     tokps,
     latencyMs: rec.latencyMs,
     tokens: rec.tokens,
+    tokensEstimated: rec.tokensEstimated,
     usage: rec.usage,
     timeInfo: rec.timeInfo,
     progressPct,
@@ -223,6 +227,7 @@ export default function Page() {
         a.latencyMs = e.latency_ms;
         a.tokps = e.tokps;
         a.tokens = e.tokens;
+        a.tokensEstimated = e.tokens_estimated;
         a.usage = e.usage;
         a.timeInfo = e.time_info;
         a.doneAt = Date.now();
@@ -249,12 +254,14 @@ export default function Page() {
         a.latencyMs = e.latency_ms;
         a.tokps = e.tokps;
         a.tokens = e.tokens;
+        a.tokensEstimated = e.tokens_estimated;
         a.usage = e.usage;
         a.timeInfo = e.time_info;
         a.finding = "Consolidated 4 agent reports into a ranked action plan.";
         a.text = "merging agent findings\nranking remediation options\n✓ action plan ready";
         a.doneAt = Date.now();
         run.plan = e.plan;
+        run.commanderDegraded = e.degraded;
         run.commanderDoneAt = Date.now();
         break;
       }
@@ -264,6 +271,7 @@ export default function Page() {
         run.totalMs = e.total_ms;
         run.totalTokens = e.total_tokens;
         run.baselineSimulated = e.baseline_simulated;
+        run.tokensEstimated = e.tokens_estimated;
         run.usage = e.usage;
         break;
     }
@@ -359,6 +367,13 @@ export default function Page() {
 
   const revealStep = r.commanderDoneAt ? Math.min(6, Math.floor((now - r.commanderDoneAt) / 320) + 1) : 0;
 
+  const footerNote =
+    r.mode === "live"
+      ? `live inference · ${r.model || "gemma-4-31b"} on Cerebras`
+      : r.mode === "demo"
+        ? "demo playback · deterministic fallback, not live inference"
+        : "gemma-4-31b on Cerebras · multimodal inference";
+
   const runVM = {
     mode: r.mode,
     model: r.model,
@@ -369,9 +384,11 @@ export default function Page() {
     startedAt: r.startedAt,
     totalMs: r.totalMs,
     totalTokens: r.totalTokens,
+    tokensEstimated: r.tokensEstimated,
     usage: r.usage,
     commanderText: r.commanderText,
     commanderStarted: r.commanderStarted,
+    commanderDegraded: r.commanderDegraded,
     plan: r.plan,
     commanderDoneAt: r.commanderDoneAt,
   };
@@ -388,7 +405,15 @@ export default function Page() {
         flexDirection: "column",
       }}
     >
-      <TopBar view={view} setView={setView} showSpeedTab aggTokps={aggLabel} elapsed={elapsed} />
+      <TopBar
+        view={view}
+        setView={setView}
+        showSpeedTab
+        aggTokps={aggLabel}
+        elapsed={elapsed}
+        mode={r.mode}
+        model={r.model}
+      />
 
       {view === "intake" &&
         (incident ? (
@@ -433,6 +458,7 @@ export default function Page() {
           mode={r.mode}
           model={r.model}
           totalTokens={r.totalTokens}
+          tokensEstimated={r.tokensEstimated}
           agents={agentVMs}
           baselineSimulated={r.baselineSimulated}
         />
@@ -453,7 +479,7 @@ export default function Page() {
         }}
       >
         <span>Incident Lens · multi-agent swarm</span>
-        <span>powered by gemma-4-31b on Cerebras · multimodal inference</span>
+        <span>{footerNote}</span>
       </footer>
     </div>
   );

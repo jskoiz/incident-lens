@@ -7,7 +7,12 @@ import { SpeedView } from "./components/SpeedView";
 import { AgentVM, AgentStatus } from "./components/vm";
 import { C, FONT } from "@/lib/theme";
 import { AGENT_META } from "@/lib/agents";
-import { createSampleIncident, SAMPLE_DASHBOARD_PATH } from "@/lib/sampleIncident";
+import {
+  DEFAULT_SAMPLE_INCIDENT_ID,
+  SAMPLE_INCIDENTS,
+  SampleIncidentId,
+  getSampleIncidentDefinition,
+} from "@/lib/sampleIncident";
 import {
   AgentId,
   AnalyzeEvent,
@@ -171,6 +176,7 @@ function deriveAgentVM(id: AgentId, rec: AgentRec, now: number): AgentVM {
 export default function Page() {
   const [view, setView] = useState<View>("intake");
   const [incident, setIncident] = useState<IncidentPacket | null>(null);
+  const [selectedSampleId, setSelectedSampleId] = useState<SampleIncidentId>(DEFAULT_SAMPLE_INCIDENT_ID);
   const [sampleLoading, setSampleLoading] = useState(true);
   const [sampleError, setSampleError] = useState<string | null>(null);
   const [, setFrame] = useState(0);
@@ -280,14 +286,16 @@ export default function Page() {
     }
   }, []);
 
-  const resetSampleIncident = useCallback(async () => {
+  const loadSampleIncident = useCallback(async (sampleId: SampleIncidentId) => {
     setSampleLoading(true);
     setSampleError(null);
+    setSelectedSampleId(sampleId);
     try {
-      const res = await fetch(SAMPLE_DASHBOARD_PATH);
+      const sample = getSampleIncidentDefinition(sampleId);
+      const res = await fetch(sample.dashboardPath);
       if (!res.ok) throw new Error(`sample image returned ${res.status}`);
       const dataUrl = await readBlobAsDataUrl(await res.blob());
-      setIncident(createSampleIncident(dataUrl));
+      setIncident(sample.createPacket(dataUrl));
     } catch (err) {
       setSampleError(String(err instanceof Error ? err.message : err));
     } finally {
@@ -296,8 +304,8 @@ export default function Page() {
   }, []);
 
   useEffect(() => {
-    void resetSampleIncident();
-  }, [resetSampleIncident]);
+    void loadSampleIncident(DEFAULT_SAMPLE_INCIDENT_ID);
+  }, [loadSampleIncident]);
 
   const run = useCallback(async () => {
     if (!incident) return;
@@ -424,7 +432,10 @@ export default function Page() {
             incident={incident}
             onIncidentChange={setIncident}
             onRun={run}
-            onResetSample={resetSampleIncident}
+            sampleIncidents={SAMPLE_INCIDENTS}
+            selectedSampleId={selectedSampleId}
+            onSampleSelect={(sampleId) => void loadSampleIncident(sampleId)}
+            onResetSample={() => void loadSampleIncident(selectedSampleId)}
             sampleLoading={sampleLoading}
             sampleError={sampleError}
           />

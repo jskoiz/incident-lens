@@ -97,7 +97,7 @@ Open `http://localhost:3009` and click `Run incident analysis`.
 
 ## Verification Checklist
 
-- `npm run gen:sample` creates `public/sample/dashboard.png`.
+- `npm run gen:sample` creates the bundled dashboard PNGs under `public/sample/`.
 - `npm run verify` passes (`lint`, `typecheck`, `build`, and fallback API smoke).
 - `npm run capture` writes `exports/run-<mode>.ndjson` and
   `exports/run-<mode>.summary.json` without printing secrets.

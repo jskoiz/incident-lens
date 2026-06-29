@@ -47,20 +47,24 @@ function parseOpenQuestions(value: unknown): OpenQuestion[] {
 }
 
 /** Best-effort parse of the Commander's JSON output into a typed plan.
- *  Falls back to the demo plan if the model returned unusable JSON. */
-export function parseCommanderPlan(raw: string, fallbackConfidence = "—"): CommanderPlan {
+ *  Falls back to a packet-aware demo plan if the model returned unusable JSON. */
+export function parseCommanderPlan(
+  raw: string,
+  fallbackConfidence = "—",
+  fallbackPlan: CommanderPlan = DEMO_COMMANDER_PLAN,
+): CommanderPlan {
   let text = raw.trim();
   // strip accidental code fences
   text = text.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
-  if (start === -1 || end === -1) return { ...DEMO_COMMANDER_PLAN, confidence: fallbackConfidence };
+  if (start === -1 || end === -1) return { ...fallbackPlan, confidence: fallbackConfidence };
 
   let obj: Record<string, unknown>;
   try {
     obj = JSON.parse(text.slice(start, end + 1));
   } catch {
-    return { ...DEMO_COMMANDER_PLAN, confidence: fallbackConfidence };
+    return { ...fallbackPlan, confidence: fallbackConfidence };
   }
 
   const blastRaw: unknown[] = Array.isArray(obj.blast) ? obj.blast : [];
@@ -69,9 +73,9 @@ export function parseCommanderPlan(raw: string, fallbackConfidence = "—"): Com
 
   const plan: CommanderPlan = {
     confidence: typeof obj.confidence === "string" ? obj.confidence : fallbackConfidence,
-    triage: typeof obj.triage === "string" ? obj.triage : DEMO_COMMANDER_PLAN.triage,
+    triage: typeof obj.triage === "string" ? obj.triage : fallbackPlan.triage,
     triage_sources: refs(obj.triage_sources),
-    root_cause: typeof obj.root_cause === "string" ? obj.root_cause : DEMO_COMMANDER_PLAN.root_cause,
+    root_cause: typeof obj.root_cause === "string" ? obj.root_cause : fallbackPlan.root_cause,
     root_sources: refs(obj.root_sources),
     open_questions: parseOpenQuestions(obj.open_questions),
     blast: blastRaw.map((entry) => {
@@ -103,15 +107,15 @@ export function parseCommanderPlan(raw: string, fallbackConfidence = "—"): Com
       };
     }).filter((c) => c.cmd),
     support_message:
-      typeof obj.support_message === "string" ? obj.support_message : DEMO_COMMANDER_PLAN.support_message,
+      typeof obj.support_message === "string" ? obj.support_message : fallbackPlan.support_message,
     postmortem_outline: Array.isArray(obj.postmortem_outline)
       ? obj.postmortem_outline.map(String)
-      : DEMO_COMMANDER_PLAN.postmortem_outline,
+      : fallbackPlan.postmortem_outline,
   };
 
   // Guard against an empty model response.
-  if (!plan.blast.length) plan.blast = DEMO_COMMANDER_PLAN.blast;
-  if (!plan.fix_steps.length) plan.fix_steps = DEMO_COMMANDER_PLAN.fix_steps;
-  if (!plan.commands.length) plan.commands = DEMO_COMMANDER_PLAN.commands;
+  if (!plan.blast.length) plan.blast = fallbackPlan.blast;
+  if (!plan.fix_steps.length) plan.fix_steps = fallbackPlan.fix_steps;
+  if (!plan.commands.length) plan.commands = fallbackPlan.commands;
   return plan;
 }

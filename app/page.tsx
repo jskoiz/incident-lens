@@ -1,0 +1,363 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { TopBar } from "./components/TopBar";
+import { IntakeView } from "./components/IntakeView";
+import { AnalysisView } from "./components/AnalysisView";
+import { SpeedView } from "./components/SpeedView";
+import { AgentVM, AgentStatus } from "./components/vm";
+import { C, FONT } from "@/lib/theme";
+import { AGENT_META } from "@/lib/agents";
+import { SAMPLE_INCIDENT } from "@/lib/sampleIncident";
+import { AgentId, AnalyzeEvent, CommanderPlan, RunMode } from "@/lib/types";
+
+type View = "intake" | "analysis" | "speed";
+
+interface AgentRec {
+  status: AgentStatus;
+  text: string;
+  finding?: string;
+  tokps?: number; // measured/reported
+  latencyMs?: number;
+  tokens: number;
+  startedAt?: number;
+  doneAt?: number;
+}
+
+interface RunRec {
+  mode: RunMode | null;
+  reason?: string;
+  running: boolean;
+  done: boolean;
+  startedAt: number | null;
+  totalMs?: number;
+  totalTokens: number;
+  commanderStarted: boolean;
+  commanderText: string;
+  commanderDoneAt: number | null;
+  plan?: CommanderPlan;
+}
+
+const ORDER: AgentId[] = ["vision", "log", "runbook", "risk", "commander"];
+
+function emptyAgents(): Record<AgentId, AgentRec> {
+  return ORDER.reduce(
+    (acc, id) => ({ ...acc, [id]: { status: "queued" as AgentStatus, text: "", tokens: 0 } }),
+    {} as Record<AgentId, AgentRec>,
+  );
+}
+
+function emptyRun(): RunRec {
+  return {
+    mode: null,
+    running: false,
+    done: false,
+    startedAt: null,
+    totalTokens: 0,
+    commanderStarted: false,
+    commanderText: "",
+    commanderDoneAt: null,
+  };
+}
+
+const LINE_DONE = "#7fd6a0";
+function deriveLines(text: string, done: boolean): AgentVM["lines"] {
+  return text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l && !/^FINDING:/i.test(l))
+    .map((l) => {
+      let prefix = "› ";
+      let color: string = C.muted2;
+      const head = l[0];
+      let body = l;
+      if (head === "✓") {
+        prefix = "✓ ";
+        color = LINE_DONE;
+        body = l.slice(1).trim();
+      } else if (head === "!") {
+        prefix = "! ";
+        color = "#e0a94e";
+        body = l.slice(1).trim();
+      } else if (head === "›" || head === "-" || head === "•" || head === "*") {
+        prefix = "› ";
+        color = "#6b7384";
+        body = l.slice(1).trim();
+      }
+      return { text: body, prefix, color: done ? LINE_DONE : color };
+    });
+}
+
+function deriveAgentVM(id: AgentId, rec: AgentRec, now: number): AgentVM {
+  const meta = AGENT_META[id];
+  const elapsed = rec.startedAt ? now - rec.startedAt : 0;
+  const textLen = rec.text.length;
+
+  let progressPct = 0;
+  if (rec.status === "done") progressPct = 100;
+  else if (rec.status === "running") {
+    const timePct = Math.min(94, (elapsed / 2600) * 100);
+    const textPct = Math.min(94, 18 + textLen / 2);
+    progressPct = Math.max(12, Math.max(timePct, textPct));
+  } else if (rec.status === "error") progressPct = 100;
+
+  // Measured live token rate from streamed text; reported rate once done.
+  let tokps = rec.tokps;
+  if (rec.status === "running" && elapsed > 250) {
+    tokps = Math.round((textLen / 4 / elapsed) * 1000);
+  }
+
+  let statusLabel = "QUEUED";
+  let statusColor: string = C.faint2;
+  if (rec.status === "running") {
+    statusLabel = progressPct < 50 ? "SCANNING" : "ANALYZING";
+    statusColor = meta.accent;
+  } else if (rec.status === "done") {
+    statusLabel = "DONE";
+    statusColor = C.green;
+  } else if (rec.status === "error") {
+    statusLabel = "ERROR";
+    statusColor = C.red;
+  }
+
+  return {
+    id,
+    name: meta.name,
+    role: meta.role,
+    accent: meta.accent,
+    status: rec.status,
+    statusLabel,
+    statusColor,
+    text: rec.text,
+    lines: deriveLines(rec.text, rec.status === "done"),
+    finding: rec.finding,
+    tokps,
+    latencyMs: rec.latencyMs,
+    tokens: rec.tokens,
+    progressPct,
+  };
+}
+
+export default function Page() {
+  const [view, setView] = useState<View>("intake");
+  const [, setFrame] = useState(0);
+  const agentsRef = useRef<Record<AgentId, AgentRec>>(emptyAgents());
+  const runRef = useRef<RunRec>(emptyRun());
+  const loopRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const bump = useCallback(() => setFrame((f) => (f + 1) % 1_000_000), []);
+
+  const stopLoop = useCallback(() => {
+    if (loopRef.current) {
+      clearInterval(loopRef.current);
+      loopRef.current = null;
+    }
+  }, []);
+
+  const startLoop = useCallback(() => {
+    stopLoop();
+    loopRef.current = setInterval(() => {
+      bump();
+      const run = runRef.current;
+      // Keep ticking through the reveal animation, then settle.
+      if (!run.running && run.commanderDoneAt && Date.now() - run.commanderDoneAt > 3200) stopLoop();
+      if (!run.running && !run.commanderDoneAt) stopLoop();
+    }, 70);
+  }, [bump, stopLoop]);
+
+  const applyEvent = useCallback((e: AnalyzeEvent) => {
+    const agents = agentsRef.current;
+    const run = runRef.current;
+    switch (e.type) {
+      case "run_start":
+        run.mode = e.mode;
+        run.reason = e.reason;
+        break;
+      case "agent_start": {
+        const a = agents[e.agent];
+        a.status = "running";
+        a.startedAt = Date.now();
+        if (e.agent === "commander") {
+          run.commanderStarted = true;
+          a.text = "merging agent findings"; // status line, not raw JSON
+        }
+        break;
+      }
+      case "agent_delta":
+        agents[e.agent].text += e.text;
+        break;
+      case "agent_done": {
+        const a = agents[e.agent];
+        a.status = "done";
+        a.finding = e.finding;
+        a.latencyMs = e.latency_ms;
+        a.tokps = e.tokps;
+        a.tokens = e.tokens;
+        a.doneAt = Date.now();
+        break;
+      }
+      case "agent_error": {
+        const a = agents[e.agent];
+        a.status = "error";
+        break;
+      }
+      case "commander_delta": {
+        // Accumulate the raw JSON for parsing, but keep the swarm card showing a
+        // clean status line rather than streaming JSON braces.
+        run.commanderText += e.text;
+        const a = agents.commander;
+        if (run.commanderText.length > 60 && !a.text.includes("ranking")) {
+          a.text = "merging agent findings\nranking remediation options";
+        }
+        break;
+      }
+      case "commander_done": {
+        const a = agents.commander;
+        a.status = "done";
+        a.latencyMs = e.latency_ms;
+        a.tokps = e.tokps;
+        a.tokens = e.tokens;
+        a.finding = "Consolidated 4 agent reports into a ranked action plan.";
+        a.text = "merging agent findings\nranking remediation options\n✓ action plan ready";
+        a.doneAt = Date.now();
+        run.plan = e.plan;
+        run.commanderDoneAt = Date.now();
+        break;
+      }
+      case "run_done":
+        run.running = false;
+        run.done = true;
+        run.totalMs = e.total_ms;
+        run.totalTokens = e.total_tokens;
+        break;
+    }
+  }, []);
+
+  const run = useCallback(async () => {
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
+
+    agentsRef.current = emptyAgents();
+    runRef.current = { ...emptyRun(), running: true, startedAt: Date.now() };
+    setView("analysis");
+    startLoop();
+    bump();
+
+    try {
+      const res = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ packet: SAMPLE_INCIDENT }),
+        signal: ac.signal,
+      });
+      if (!res.body) throw new Error("no stream");
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop() || "";
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          try {
+            applyEvent(JSON.parse(line) as AnalyzeEvent);
+          } catch {
+            /* partial frame */
+          }
+        }
+      }
+    } catch (err) {
+      if (!ac.signal.aborted) {
+        runRef.current.running = false;
+        runRef.current.done = true;
+      }
+    } finally {
+      runRef.current.running = false;
+      bump();
+    }
+  }, [applyEvent, bump, startLoop]);
+
+  useEffect(() => {
+    return () => {
+      stopLoop();
+      abortRef.current?.abort();
+    };
+  }, [stopLoop]);
+
+  // ---- derive view models for this frame ----
+  const now = Date.now();
+  const r = runRef.current;
+  const agentVMs = ORDER.map((id) => deriveAgentVM(id, agentsRef.current[id], now));
+
+  let aggTokps = 0;
+  for (const vm of agentVMs) if (vm.status === "running" && vm.tokps) aggTokps += vm.tokps;
+  const aggLabel = r.running && aggTokps > 0 ? aggTokps.toLocaleString() : r.done ? "0" : "—";
+
+  const elapsedMs = r.startedAt ? (r.done && r.totalMs ? r.totalMs : now - r.startedAt) : 0;
+  const elapsed = (elapsedMs / 1000).toFixed(1);
+
+  const revealStep = r.commanderDoneAt ? Math.min(6, Math.floor((now - r.commanderDoneAt) / 320) + 1) : 0;
+
+  const runVM = {
+    mode: r.mode,
+    reason: r.reason,
+    running: r.running,
+    done: r.done,
+    startedAt: r.startedAt,
+    totalMs: r.totalMs,
+    totalTokens: r.totalTokens,
+    commanderText: r.commanderText,
+    commanderStarted: r.commanderStarted,
+    plan: r.plan,
+    commanderDoneAt: r.commanderDoneAt,
+  };
+
+  return (
+    <div
+      style={{
+        minHeight: "100vh",
+        background: C.bgGrad,
+        fontFamily: FONT.sans,
+        color: C.text,
+        display: "flex",
+        flexDirection: "column",
+      }}
+    >
+      <TopBar view={view} setView={setView} showSpeedTab aggTokps={aggLabel} elapsed={elapsed} />
+
+      {view === "intake" && <IntakeView incident={SAMPLE_INCIDENT} onRun={run} />}
+      {view === "analysis" && (
+        <AnalysisView
+          agents={agentVMs}
+          run={runVM}
+          revealStep={revealStep}
+          severity={SAMPLE_INCIDENT.severity}
+          elapsed={elapsed}
+          onRerun={run}
+        />
+      )}
+      {view === "speed" && <SpeedView cerTotalMs={r.totalMs ?? 4200} />}
+
+      <footer
+        style={{
+          marginTop: "auto",
+          padding: "14px 22px",
+          borderTop: `1px solid ${C.border}`,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          fontFamily: FONT.mono,
+          fontSize: 10.5,
+          color: C.faint3,
+        }}
+      >
+        <span>Incident Lens · multi-agent swarm</span>
+        <span>powered by gemma-4-31b on Cerebras · multimodal inference</span>
+      </footer>
+    </div>
+  );
+}

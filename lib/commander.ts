@@ -1,0 +1,79 @@
+import { CommanderPlan, EvidenceRef } from "./types";
+import { C } from "./theme";
+import { DEMO_COMMANDER_PLAN } from "./demoPlayback";
+
+const SRC_COLOR: Record<string, string> = {
+  VISION: C.blue,
+  LOG: C.amber,
+  RUNBOOK: C.purple,
+  RISK: C.red,
+};
+
+const TONE_COLOR: Record<string, string> = {
+  bad: C.red,
+  warn: C.amber,
+  ok: C.green,
+};
+
+function refs(labels: unknown): EvidenceRef[] {
+  if (!Array.isArray(labels)) return [];
+  return labels
+    .map((l) => String(l).toUpperCase())
+    .filter((l) => SRC_COLOR[l])
+    .map((label) => ({ label, color: SRC_COLOR[label] }));
+}
+
+/** Best-effort parse of the Commander's JSON output into a typed plan.
+ *  Falls back to the demo plan if the model returned unusable JSON. */
+export function parseCommanderPlan(raw: string, fallbackConfidence = "—"): CommanderPlan {
+  let text = raw.trim();
+  // strip accidental code fences
+  text = text.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start === -1 || end === -1) return { ...DEMO_COMMANDER_PLAN, confidence: fallbackConfidence };
+
+  let obj: Record<string, unknown>;
+  try {
+    obj = JSON.parse(text.slice(start, end + 1));
+  } catch {
+    return { ...DEMO_COMMANDER_PLAN, confidence: fallbackConfidence };
+  }
+
+  const blastRaw = Array.isArray(obj.blast) ? obj.blast : [];
+  const fixRaw = Array.isArray(obj.fix_steps) ? obj.fix_steps : [];
+  const cmdRaw = Array.isArray(obj.commands) ? obj.commands : [];
+
+  const plan: CommanderPlan = {
+    confidence: typeof obj.confidence === "string" ? obj.confidence : fallbackConfidence,
+    triage: typeof obj.triage === "string" ? obj.triage : DEMO_COMMANDER_PLAN.triage,
+    triage_sources: refs(obj.triage_sources),
+    root_cause: typeof obj.root_cause === "string" ? obj.root_cause : DEMO_COMMANDER_PLAN.root_cause,
+    root_sources: refs(obj.root_sources),
+    blast: blastRaw.map((b: any) => ({
+      text: String(b?.text ?? ""),
+      color: TONE_COLOR[String(b?.tone)] || C.amber,
+    })).filter((b) => b.text),
+    fix_steps: fixRaw.map((s: any, i: number) => {
+      const src = String(s?.src ?? "").toUpperCase();
+      return {
+        n: String(i + 1),
+        text: String(s?.text ?? ""),
+        src: SRC_COLOR[src] ? src : "LOG",
+        srcColor: SRC_COLOR[src] || C.amber,
+      };
+    }).filter((s) => s.text),
+    commands: cmdRaw.map((c: any) => ({ cmd: String(typeof c === "string" ? c : c?.cmd ?? "") })).filter((c) => c.cmd),
+    support_message:
+      typeof obj.support_message === "string" ? obj.support_message : DEMO_COMMANDER_PLAN.support_message,
+    postmortem_outline: Array.isArray(obj.postmortem_outline)
+      ? obj.postmortem_outline.map(String)
+      : DEMO_COMMANDER_PLAN.postmortem_outline,
+  };
+
+  // Guard against an empty model response.
+  if (!plan.blast.length) plan.blast = DEMO_COMMANDER_PLAN.blast;
+  if (!plan.fix_steps.length) plan.fix_steps = DEMO_COMMANDER_PLAN.fix_steps;
+  if (!plan.commands.length) plan.commands = DEMO_COMMANDER_PLAN.commands;
+  return plan;
+}

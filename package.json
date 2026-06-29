@@ -1,0 +1,26 @@
+{
+  "name": "incident-lens",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Multimodal incident-response swarm powered by Gemma 4 on Cerebras.",
+  "scripts": {
+    "dev": "next dev -p 3009",
+    "build": "next build",
+    "start": "next start -p 3009",
+    "lint": "next lint",
+    "gen:sample": "node scripts/build-sample-image.mjs"
+  },
+  "dependencies": {
+    "next": "^15.3.9",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "server-only": "0.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.7",
+    "@types/react": "19.0.7",
+    "@types/react-dom": "19.0.3",
+    "sharp": "0.33.5",
+    "typescript": "5.7.3"
+  }
+}

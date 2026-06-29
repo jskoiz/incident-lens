@@ -1,0 +1,246 @@
+import { NextRequest } from "next/server";
+import { promises as fs } from "fs";
+import path from "path";
+import { AgentId, AnalyzeEvent, IncidentPacket } from "@/lib/types";
+import { SAMPLE_INCIDENT } from "@/lib/sampleIncident";
+import { AGENT_META, SPECIALISTS, buildSpecialistPrompt, buildCommanderPrompt } from "@/lib/agents";
+import { ChatMessage, MODEL, hasCredentials, streamChat } from "@/lib/cerebras";
+import { parseCommanderPlan } from "@/lib/commander";
+import { DEMO_AGENT_OUTPUT, DEMO_COMMANDER_PLAN } from "@/lib/demoPlayback";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const enc = new TextEncoder();
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function extractFinding(text: string, fallback: string): string {
+  const m = text.match(/FINDING:\s*(.+)\s*$/im);
+  if (m) return m[1].trim();
+  const lines = text.trim().split("\n").filter(Boolean);
+  return lines.length ? lines[lines.length - 1].replace(/^[›!✓\s]+/, "").trim() : fallback;
+}
+
+async function resolveScreenshots(packet: IncidentPacket): Promise<IncidentPacket> {
+  const screenshots = await Promise.all(
+    packet.screenshots.map(async (s) => {
+      if (s.data_url || !s.src_path) return s;
+      try {
+        const file = path.join(process.cwd(), "public", s.src_path.replace(/^\//, ""));
+        const buf = await fs.readFile(file);
+        return { ...s, data_url: `data:${s.mime_type};base64,${buf.toString("base64")}` };
+      } catch {
+        return s; // image missing — Vision degrades to text-only
+      }
+    }),
+  );
+  return { ...packet, screenshots };
+}
+
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => ({}));
+  const incoming: IncidentPacket = body?.packet ?? SAMPLE_INCIDENT;
+  const packet = await resolveScreenshots(incoming);
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (e: AnalyzeEvent) => controller.enqueue(enc.encode(JSON.stringify(e) + "\n"));
+      const runStart = Date.now();
+
+      const live = hasCredentials();
+      // Probe live availability with the first specialist; if it throws, fall back to demo.
+      let mode: "live" | "demo" = live ? "live" : "demo";
+      let totalTokens = 0;
+
+      if (mode === "live") {
+        try {
+          await runLive(packet, send, (t) => (totalTokens += t));
+        } catch (err: any) {
+          mode = "demo";
+          send({
+            type: "run_start",
+            mode: "demo",
+            model: MODEL,
+            reason: `Live inference unavailable (${String(err?.message || err).slice(0, 120)}) — playing back recorded sample.`,
+          });
+          totalTokens = await runDemo(send);
+        }
+      } else {
+        send({
+          type: "run_start",
+          mode: "demo",
+          model: MODEL,
+          reason: "No CEREBRAS_API_KEY configured — playing back recorded sample.",
+        });
+        totalTokens = await runDemo(send);
+      }
+
+      send({ type: "run_done", total_ms: Date.now() - runStart, total_tokens: Math.round(totalTokens) });
+      controller.close();
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+    },
+  });
+}
+
+// ---- Live path -----------------------------------------------------------
+
+async function runLive(
+  packet: IncidentPacket,
+  send: (e: AnalyzeEvent) => void,
+  addTokens: (n: number) => void,
+) {
+  let announced = false;
+  const findings: { agent: AgentId; text: string }[] = [];
+
+  const runSpecialist = async (agent: AgentId) => {
+    const p = buildSpecialistPrompt(agent, packet);
+    const shot = packet.screenshots[0];
+    const userContent: ChatMessage["content"] =
+      p.multimodal && shot?.data_url
+        ? [
+            { type: "text", text: p.user },
+            { type: "image_url", image_url: { url: shot.data_url } },
+          ]
+        : p.user;
+    const messages: ChatMessage[] = [
+      { role: "system", content: p.system },
+      { role: "user", content: userContent },
+    ];
+
+    send({ type: "agent_start", agent });
+    const stats = await streamChat(messages, (text) => {
+      if (!announced) {
+        announced = true; // first token confirms live mode
+        send({ type: "run_start", mode: "live", model: MODEL });
+      }
+      send({ type: "agent_delta", agent, text });
+    });
+    addTokens(stats.tokens);
+    const finding = extractFinding(stats.text, `${AGENT_META[agent].name} analysis complete.`);
+    findings.push({ agent, text: stats.text });
+    send({
+      type: "agent_done",
+      agent,
+      finding,
+      latency_ms: stats.latency_ms,
+      tokps: stats.tokps,
+      tokens: stats.tokens,
+    });
+  };
+
+  // The first specialist runs alone so a pre-token failure triggers demo
+  // fallback before we've announced live. Once any token has streamed we're
+  // committed to live and a later failure only marks that agent errored.
+  try {
+    await runSpecialist(SPECIALISTS[0]);
+  } catch (err: any) {
+    if (!announced) throw err; // -> outer catch -> demo playback
+    send({ type: "agent_error", agent: SPECIALISTS[0], message: String(err?.message || err).slice(0, 160) });
+  }
+  await Promise.all(SPECIALISTS.slice(1).map((a) => runSpecialistSafe(a, runSpecialist, send)));
+
+  // Commander synthesizes once specialists are in. Already committed to live
+  // here, so degrade gracefully rather than re-running the whole demo.
+  const cp = buildCommanderPrompt(packet, findings);
+  send({ type: "agent_start", agent: "commander" });
+  const cStarted = Date.now();
+  try {
+    const stats = await streamChat(
+      [
+        { role: "system", content: cp.system },
+        { role: "user", content: cp.user },
+      ],
+      (text) => send({ type: "commander_delta", text }),
+      { maxTokens: 900 },
+    );
+    addTokens(stats.tokens);
+    send({
+      type: "commander_done",
+      plan: parseCommanderPlan(stats.text),
+      latency_ms: stats.latency_ms,
+      tokps: stats.tokps,
+      tokens: stats.tokens,
+    });
+  } catch (err: any) {
+    send({ type: "agent_error", agent: "commander", message: String(err?.message || err).slice(0, 160) });
+    send({
+      type: "commander_done",
+      plan: DEMO_COMMANDER_PLAN,
+      latency_ms: Date.now() - cStarted,
+      tokps: 0,
+      tokens: 0,
+    });
+  }
+}
+
+async function runSpecialistSafe(
+  agent: AgentId,
+  run: (a: AgentId) => Promise<void>,
+  send: (e: AnalyzeEvent) => void,
+) {
+  try {
+    await run(agent);
+  } catch (err: any) {
+    send({ type: "agent_error", agent, message: String(err?.message || err).slice(0, 160) });
+  }
+}
+
+// ---- Demo path -----------------------------------------------------------
+
+async function runDemo(send: (e: AnalyzeEvent) => void): Promise<number> {
+  let totalTokens = 0;
+  const specialists = SPECIALISTS;
+
+  await Promise.all(
+    specialists.map(async (agent, idx) => {
+      const out = DEMO_AGENT_OUTPUT[agent as keyof typeof DEMO_AGENT_OUTPUT];
+      await sleep(idx * 120);
+      send({ type: "agent_start", agent });
+      const started = Date.now();
+      const chunks = out.text.match(/.{1,28}/gs) || [out.text];
+      for (const c of chunks) {
+        send({ type: "agent_delta", agent, text: c });
+        await sleep(40);
+      }
+      const tokens = Math.round(out.text.length / 4);
+      totalTokens += tokens;
+      send({
+        type: "agent_done",
+        agent,
+        finding: out.finding,
+        latency_ms: Date.now() - started,
+        tokps: 2100 + Math.round(Math.random() * 120),
+        tokens,
+      });
+    }),
+  );
+
+  // Commander
+  send({ type: "agent_start", agent: "commander" });
+  const cStarted = Date.now();
+  const summary =
+    "Merging Vision · Log · Runbook · Risk findings and ranking remediation options…";
+  const cChunks = summary.match(/.{1,24}/gs) || [summary];
+  for (const c of cChunks) {
+    send({ type: "commander_delta", text: c });
+    await sleep(45);
+  }
+  const ctokens = 320;
+  totalTokens += ctokens;
+  send({
+    type: "commander_done",
+    plan: DEMO_COMMANDER_PLAN,
+    latency_ms: Date.now() - cStarted,
+    tokps: 2108,
+    tokens: ctokens,
+  });
+
+  return totalTokens;
+}

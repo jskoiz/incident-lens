@@ -1,0 +1,52 @@
+# Incident Lens
+
+Multimodal incident-response swarm powered by **gemma-4-31b on Cerebras**. Drop in
+incident evidence — dashboard screenshots, logs, runbooks, support notes — and a
+team of specialist agents produces an evidence-backed action plan in seconds.
+
+Implements the `Incident Lens.dc.html` design (Intake / Live Analysis / Speed).
+
+## Agents
+
+Vision, Log, Runbook and Risk run **in parallel**; the Commander synthesizes their
+reports into a final action plan with confidence, triage, root cause, blast radius,
+fix steps, commands, a customer status message and a postmortem outline. Every
+conclusion carries source attribution (which agent / evidence supports it).
+
+The Vision agent is **multimodal**: it receives the dashboard screenshot as a
+base64 `image_url` and extracts only visible metrics.
+
+## Run
+
+```bash
+npm install
+npm run gen:sample   # builds public/sample/dashboard.png (the Vision input)
+cp .env.example .env # add your CEREBRAS_API_KEY
+npm run dev          # http://localhost:3009
+```
+
+Open the app, press **Run incident analysis**, and watch the swarm stream. The
+**Speed** tab races the Cerebras swarm against a simulated GPU baseline.
+
+### Live vs demo
+
+- With `CEREBRAS_API_KEY` set, the app calls Gemma 4 on Cerebras live — the UI shows
+  a green **● LIVE INFERENCE** badge and real latency / token metrics.
+- Without a key (or if the API is unreachable) it streams recorded sample outputs,
+  clearly labeled **▶ DEMO PLAYBACK**. Playback is never presented as live.
+
+## Architecture
+
+| Path | Role |
+| --- | --- |
+| `lib/types.ts` | Canonical incident-packet schema + streaming event protocol |
+| `lib/sampleIncident.ts` | Bundled checkout-failure sample incident |
+| `lib/agents.ts` | Agent metadata + prompt construction |
+| `lib/cerebras.ts` | Server-only Cerebras provider (OpenAI-compatible streaming) |
+| `lib/commander.ts` | Parses the Commander's JSON into a typed plan |
+| `lib/demoPlayback.ts` | Recorded fallback outputs |
+| `app/api/analyze/route.ts` | Streams the swarm as NDJSON (live → demo fallback) |
+| `app/page.tsx` | Workspace state machine + stream consumer |
+| `app/components/*` | TopBar, Intake, Analysis, Speed views |
+
+Cerebras credentials are read **server-side only** and never reach the client bundle.

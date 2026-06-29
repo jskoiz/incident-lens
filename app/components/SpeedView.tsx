@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { RunMode } from "@/lib/types";
 import { C, FONT } from "@/lib/theme";
+import type { AgentVM } from "./vm";
 
 interface Stage {
   name: string;
@@ -48,7 +50,21 @@ function buildRows(t: number, factor: number, doneColor: string, dimDone: boolea
   return rows;
 }
 
-export function SpeedView({ cerTotalMs }: { cerTotalMs: number }) {
+export function SpeedView({
+  cerTotalMs,
+  mode,
+  model,
+  totalTokens,
+  agents,
+  baselineSimulated,
+}: {
+  cerTotalMs: number;
+  mode: RunMode | null;
+  model?: string;
+  totalTokens: number;
+  agents: AgentVM[];
+  baselineSimulated: boolean;
+}) {
   const cerTotal = Math.max(1500, Math.round(cerTotalMs || 4200));
   const baseTotal = 38600;
   const [raceT, setRaceT] = useState(0);
@@ -86,10 +102,21 @@ export function SpeedView({ cerTotalMs }: { cerTotalMs: number }) {
   const baseRows = buildRows(t, f, C.green, true);
   const baseDoneN = baseRows.filter((r) => r.done).length;
 
-  const cerStatus = cerDone ? "REPORT READY" : "GENERATING";
+  const isLive = mode === "live";
+  const isDemo = mode === "demo";
+  const modeLabel = isLive ? "LIVE INFERENCE" : isDemo ? "DEMO PLAYBACK" : "NO RUN YET";
+  const modeColor = isLive ? C.green : isDemo ? C.amber : C.faint;
+  const speedTitle = isLive
+    ? "Live Cerebras run vs simulated GPU baseline"
+    : isDemo
+      ? "Demo playback vs simulated GPU baseline"
+      : "Run analysis to populate speed proof";
+  const telemetrySource = isLive ? "measured" : isDemo ? "playback" : "pending";
+  const cerStatus = cerDone ? (isDemo ? "PLAYBACK READY" : "REPORT READY") : "REPLAYING";
   const cerStatusColor = cerDone ? C.green : C.orange;
   const cerElapsed = (Math.min(t, cerTotal) / 1000).toFixed(1);
-  const cerTokps = !cerDone ? (2100 + Math.round(Math.sin(t / 150) * 180)).toLocaleString() : "2,108";
+  const measuredTokps = totalTokens > 0 ? Math.max(1, Math.round(totalTokens / (cerTotal / 1000))) : 0;
+  const cerTokps = measuredTokps ? measuredTokps.toLocaleString() : "pending";
   const multiple = (baseTotal / cerTotal).toFixed(1);
 
   return (
@@ -109,7 +136,11 @@ export function SpeedView({ cerTotalMs }: { cerTotalMs: number }) {
             DURING INCIDENTS, SECONDS MATTER
           </div>
           <div style={{ fontSize: 23, fontWeight: 700, letterSpacing: "-.02em" }}>
-            Same swarm, same inputs — two backends, live
+            {speedTitle}
+          </div>
+          <div style={{ fontSize: 12, color: C.muted2, marginTop: 7, lineHeight: 1.45 }}>
+            Cerebras side: <b style={{ color: modeColor }}>{modeLabel}</b> · GPU baseline:{" "}
+            <b style={{ color: C.amber }}>{baselineSimulated ? "SIMULATED ESTIMATE" : "LIVE PROVIDER"}</b>
           </div>
         </div>
         <button
@@ -131,6 +162,29 @@ export function SpeedView({ cerTotalMs }: { cerTotalMs: number }) {
         </button>
       </div>
 
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(5,minmax(0,1fr))",
+          gap: 8,
+          marginBottom: 14,
+          background: C.panelAlt,
+          border: `1px solid ${C.border2}`,
+          borderRadius: 11,
+          padding: 11,
+        }}
+      >
+        <ProofCell label="MODEL" value={model || "pending"} color={C.text2} />
+        <ProofCell label="RUN MODE" value={modeLabel} color={modeColor} />
+        <ProofCell label="RUNTIME" value={`${(cerTotal / 1000).toFixed(1)}s ${telemetrySource}`} color={C.blue} />
+        <ProofCell
+          label="TOKENS"
+          value={totalTokens ? `${totalTokens.toLocaleString()} output` : "pending"}
+          color={C.green}
+        />
+        <ProofCell label="BASELINE" value="GPU simulated" color={C.amber} />
+      </div>
+
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, alignItems: "start" }}>
         {/* cerebras */}
         <div
@@ -146,7 +200,8 @@ export function SpeedView({ cerTotalMs }: { cerTotalMs: number }) {
         >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <span style={{ fontSize: 14, fontWeight: 700 }}>
-              Gemma 4 31B · <span style={{ color: C.orange }}>Cerebras</span>
+              Gemma 4 31B · <span style={{ color: C.orange }}>Cerebras</span>{" "}
+              <span style={{ color: modeColor }}>({modeLabel.toLowerCase()})</span>
             </span>
             <StatusPill color={cerStatusColor}>{cerStatus}</StatusPill>
           </div>
@@ -155,7 +210,9 @@ export function SpeedView({ cerTotalMs }: { cerTotalMs: number }) {
               {cerElapsed}
               <span style={{ fontSize: 18, color: "#8a5a44" }}>s</span>
             </span>
-            <span style={{ fontFamily: FONT.mono, fontSize: 12, color: C.green }}>{cerTokps} tok/s</span>
+            <span style={{ fontFamily: FONT.mono, fontSize: 12, color: C.green }}>
+              {cerTokps} tok/s {telemetrySource}
+            </span>
           </div>
           <RaceRows rows={cerRows} spinnerColor={C.orange} spinSpeed={0.7} />
           <div
@@ -186,15 +243,15 @@ export function SpeedView({ cerTotalMs }: { cerTotalMs: number }) {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <span style={{ fontSize: 14, fontWeight: 700, color: C.muted2 }}>Baseline · GPU provider</span>
-            <StatusPill color={C.muted}>GENERATING</StatusPill>
+            <span style={{ fontSize: 14, fontWeight: 700, color: C.muted2 }}>Baseline · GPU provider estimate</span>
+            <StatusPill color={C.amber}>SIMULATED</StatusPill>
           </div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
             <span style={{ fontFamily: FONT.mono, fontSize: 40, fontWeight: 700, color: C.muted, lineHeight: 1 }}>
               {(t / 1000).toFixed(1)}
               <span style={{ fontSize: 18, color: C.faint2 }}>s</span>
             </span>
-            <span style={{ fontFamily: FONT.mono, fontSize: 12, color: C.faint2 }}>95 tok/s</span>
+            <span style={{ fontFamily: FONT.mono, fontSize: 12, color: C.faint2 }}>95 tok/s simulated</span>
           </div>
           <RaceRows rows={baseRows} spinnerColor={C.muted} spinSpeed={1.1} />
           <div
@@ -206,20 +263,78 @@ export function SpeedView({ cerTotalMs }: { cerTotalMs: number }) {
               borderTop: `1px solid ${C.border}`,
             }}
           >
-            {baseDoneN} of 5 complete · est ~38.6s to full report
+            {baseDoneN} of 5 complete · simulated ~38.6s to full report
           </div>
         </div>
+      </div>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(5,minmax(0,1fr))",
+          gap: 8,
+          marginTop: 14,
+        }}
+      >
+        {agents.map((agent) => (
+          <div
+            key={agent.id}
+            style={{
+              background: C.panelAlt,
+              border: `1px solid ${C.border}`,
+              borderRadius: 8,
+              padding: "8px 10px",
+              minWidth: 0,
+              fontFamily: FONT.mono,
+              fontSize: 10,
+              color: C.muted2,
+              lineHeight: 1.5,
+            }}
+          >
+            <div style={{ color: agent.accent, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {agent.name}
+            </div>
+            <div>{agent.latencyMs ? `${(agent.latencyMs / 1000).toFixed(1)}s` : "latency pending"}</div>
+            <div>{agent.tokps ? `${agent.tokps.toLocaleString()} tok/s` : "tok/s pending"}</div>
+          </div>
+        ))}
       </div>
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 13, marginTop: 24 }}>
         <div style={{ fontFamily: FONT.mono, fontSize: 32, fontWeight: 700, color: C.green }}>{multiple}×</div>
         <div style={{ fontSize: 13, color: C.muted2, lineHeight: 1.45 }}>
-          faster to root cause + fix.
+          faster to root cause + fix in this labeled comparison.
           <br />
-          The whole Cerebras swarm finishes before the GPU baseline clears its first agent.
+          {isLive
+            ? "The measured Cerebras run is replayed against a simulated GPU baseline, not a second live provider."
+            : "Recorded demo playback is replayed against a simulated GPU baseline, not live inference."}
         </div>
       </div>
     </main>
+  );
+}
+
+function ProofCell({ label, value, color }: { label: string; value: string; color: string }) {
+  return (
+    <div style={{ minWidth: 0, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 10px", background: C.bg }}>
+      <div style={{ fontSize: 8.5, color: C.faint, fontFamily: FONT.mono, letterSpacing: ".08em", marginBottom: 5 }}>
+        {label}
+      </div>
+      <div
+        title={value}
+        style={{
+          fontSize: 11.5,
+          color,
+          fontFamily: FONT.mono,
+          fontWeight: 700,
+          whiteSpace: "nowrap",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+        }}
+      >
+        {value}
+      </div>
+    </div>
   );
 }
 

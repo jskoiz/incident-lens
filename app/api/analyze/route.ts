@@ -1,10 +1,10 @@
 import { NextRequest } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
-import { AgentId, AnalyzeEvent, IncidentPacket } from "@/lib/types";
+import { AgentId, AnalyzeEvent, CerebrasUsage, IncidentPacket } from "@/lib/types";
 import { SAMPLE_INCIDENT } from "@/lib/sampleIncident";
 import { AGENT_META, SPECIALISTS, buildSpecialistPrompt, buildCommanderPrompt } from "@/lib/agents";
-import { ChatMessage, MODEL, hasCredentials, streamChat } from "@/lib/cerebras";
+import { ChatMessage, MODEL, StreamStats, hasCredentials, streamChat } from "@/lib/cerebras";
 import { parseCommanderPlan } from "@/lib/commander";
 import { DEMO_AGENT_OUTPUT, DEMO_COMMANDER_PLAN } from "@/lib/demoPlayback";
 
@@ -13,6 +13,8 @@ export const dynamic = "force-dynamic";
 
 const enc = new TextEncoder();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const BASELINE_SIMULATED = true;
+const USAGE_TOKEN_FIELDS = ["prompt_tokens", "completion_tokens", "total_tokens"] as const;
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -41,6 +43,16 @@ async function resolveScreenshots(packet: IncidentPacket): Promise<IncidentPacke
   return { ...packet, screenshots };
 }
 
+function addUsage(total: CerebrasUsage | undefined, usage?: CerebrasUsage): CerebrasUsage | undefined {
+  if (!usage) return total;
+  const next: CerebrasUsage = { ...(total ?? {}) };
+  for (const field of USAGE_TOKEN_FIELDS) {
+    const value = usage[field];
+    if (typeof value === "number") next[field] = (typeof next[field] === "number" ? next[field] : 0) + value;
+  }
+  return Object.keys(next).length ? next : undefined;
+}
+
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const incoming: IncidentPacket = body?.packet ?? SAMPLE_INCIDENT;
@@ -55,18 +67,25 @@ export async function POST(req: NextRequest) {
       // Probe live availability with the first specialist; if it throws, fall back to demo.
       let mode: "live" | "demo" = live ? "live" : "demo";
       let totalTokens = 0;
+      let totalUsage: CerebrasUsage | undefined;
+      const recordStats = (stats: StreamStats) => {
+        totalTokens += stats.tokens;
+        totalUsage = addUsage(totalUsage, stats.usage);
+      };
 
       if (mode === "live") {
         try {
-          await runLive(packet, send, (t) => (totalTokens += t));
+          await runLive(packet, send, recordStats);
         } catch (err: unknown) {
           mode = "demo";
           send({
             type: "run_start",
             mode: "demo",
             model: MODEL,
+            baseline_simulated: BASELINE_SIMULATED,
             reason: `Live inference unavailable (${errorMessage(err).slice(0, 120)}) — playing back recorded sample.`,
           });
+          totalUsage = undefined;
           totalTokens = await runDemo(send);
         }
       } else {
@@ -74,12 +93,19 @@ export async function POST(req: NextRequest) {
           type: "run_start",
           mode: "demo",
           model: MODEL,
+          baseline_simulated: BASELINE_SIMULATED,
           reason: "No CEREBRAS_API_KEY configured — playing back recorded sample.",
         });
         totalTokens = await runDemo(send);
       }
 
-      send({ type: "run_done", total_ms: Date.now() - runStart, total_tokens: Math.round(totalTokens) });
+      send({
+        type: "run_done",
+        total_ms: Date.now() - runStart,
+        total_tokens: Math.round(totalTokens),
+        baseline_simulated: BASELINE_SIMULATED,
+        usage: totalUsage,
+      });
       controller.close();
     },
   });
@@ -98,7 +124,7 @@ export async function POST(req: NextRequest) {
 async function runLive(
   packet: IncidentPacket,
   send: (e: AnalyzeEvent) => void,
-  addTokens: (n: number) => void,
+  recordStats: (stats: StreamStats) => void,
 ) {
   let announced = false;
   const findings: { agent: AgentId; text: string }[] = [];
@@ -122,11 +148,11 @@ async function runLive(
     const stats = await streamChat(messages, (text) => {
       if (!announced) {
         announced = true; // first token confirms live mode
-        send({ type: "run_start", mode: "live", model: MODEL });
+        send({ type: "run_start", mode: "live", model: MODEL, baseline_simulated: BASELINE_SIMULATED });
       }
       send({ type: "agent_delta", agent, text });
     });
-    addTokens(stats.tokens);
+    recordStats(stats);
     const finding = extractFinding(stats.text, `${AGENT_META[agent].name} analysis complete.`);
     findings.push({ agent, text: stats.text });
     send({
@@ -136,6 +162,8 @@ async function runLive(
       latency_ms: stats.latency_ms,
       tokps: stats.tokps,
       tokens: stats.tokens,
+      usage: stats.usage,
+      time_info: stats.time_info,
     });
   };
 
@@ -164,13 +192,15 @@ async function runLive(
       (text) => send({ type: "commander_delta", text }),
       { maxTokens: 900 },
     );
-    addTokens(stats.tokens);
+    recordStats(stats);
     send({
       type: "commander_done",
       plan: parseCommanderPlan(stats.text),
       latency_ms: stats.latency_ms,
       tokps: stats.tokps,
       tokens: stats.tokens,
+      usage: stats.usage,
+      time_info: stats.time_info,
     });
   } catch (err: unknown) {
     send({ type: "agent_error", agent: "commander", message: errorMessage(err).slice(0, 160) });

@@ -57,8 +57,23 @@ export interface AgentMeta {
 
 export type RunMode = "live" | "demo";
 
+export interface CerebrasUsage {
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  total_tokens?: number;
+  [key: string]: unknown;
+}
+
+export interface CerebrasTimeInfo {
+  queue_time?: number;
+  prompt_time?: number;
+  completion_time?: number;
+  total_time?: number;
+  [key: string]: unknown;
+}
+
 export type AnalyzeEvent =
-  | { type: "run_start"; mode: RunMode; model: string; reason?: string }
+  | { type: "run_start"; mode: RunMode; model: string; baseline_simulated: boolean; reason?: string }
   | { type: "agent_start"; agent: AgentId }
   | { type: "agent_delta"; agent: AgentId; text: string }
   | {
@@ -68,6 +83,8 @@ export type AnalyzeEvent =
       latency_ms: number;
       tokps: number;
       tokens: number;
+      usage?: CerebrasUsage;
+      time_info?: CerebrasTimeInfo;
     }
   | { type: "agent_error"; agent: AgentId; message: string }
   | { type: "commander_delta"; text: string }
@@ -77,8 +94,16 @@ export type AnalyzeEvent =
       latency_ms: number;
       tokps: number;
       tokens: number;
+      usage?: CerebrasUsage;
+      time_info?: CerebrasTimeInfo;
     }
-  | { type: "run_done"; total_ms: number; total_tokens: number };
+  | {
+      type: "run_done";
+      total_ms: number;
+      total_tokens: number;
+      baseline_simulated: boolean;
+      usage?: CerebrasUsage;
+    };
 
 // ---- Commander structured output ----
 

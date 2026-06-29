@@ -88,6 +88,8 @@ export function AnalysisView({
         </button>
       </div>
 
+      {(run.running || run.done || run.mode) && <RunProofPanel agents={agents} run={run} elapsed={elapsed} />}
+
       {/* vision multimodal input */}
       <div
         style={{
@@ -395,6 +397,150 @@ export function AnalysisView({
       )}
     </main>
   );
+}
+
+function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM; elapsed: string }) {
+  const modeText =
+    run.mode === "live" ? "LIVE INFERENCE" : run.mode === "demo" ? "DEMO PLAYBACK" : "WAITING FOR FIRST TOKEN";
+  const modeColor = run.mode === "live" ? C.green : run.mode === "demo" ? C.amber : C.faint;
+  const runtime = run.done && run.totalMs ? formatMs(run.totalMs) : `${elapsed}s`;
+  const totalTokens =
+    typeof run.usage?.total_tokens === "number"
+      ? `${run.usage.total_tokens.toLocaleString()} API total`
+      : run.totalTokens
+        ? `${run.totalTokens.toLocaleString()} output`
+        : "pending";
+
+  return (
+    <section
+      style={{
+        background: C.panelAlt,
+        border: `1px solid ${C.border2}`,
+        borderRadius: 11,
+        padding: "13px 14px",
+        marginBottom: 14,
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 11 }}>
+        <Label color={C.green}>RUN PROOF</Label>
+        <span style={{ fontSize: 10.5, color: C.faint, fontFamily: FONT.mono }}>
+          source-backed telemetry shown to judges; no hidden baseline provider call
+        </span>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(5,minmax(0,1fr))", gap: 8, marginBottom: 10 }}>
+        <ProofMetric label="MODEL" value={run.model || "pending"} color={C.text2} />
+        <ProofMetric label="RUN MODE" value={modeText} color={modeColor} />
+        <ProofMetric label="TOTAL RUNTIME" value={runtime} color={C.blue} />
+        <ProofMetric label="TOTAL TOKENS" value={totalTokens} color={C.green} />
+        <ProofMetric
+          label="BASELINE"
+          value={run.baselineSimulated ? "GPU SIMULATED" : "LIVE PROVIDER"}
+          color={run.baselineSimulated ? C.amber : C.green}
+        />
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(5,minmax(0,1fr))", gap: 8 }}>
+        {agents.map((a) => {
+          const timeInfo = formatTimeInfo(a.timeInfo);
+          const usage = formatUsage(a.usage, a.tokens);
+          return (
+            <div
+              key={a.id}
+              title={[usage, timeInfo].filter(Boolean).join(" · ")}
+              style={{
+                minWidth: 0,
+                border: `1px solid ${C.border}`,
+                borderRadius: 8,
+                padding: "9px 10px",
+                background: C.bg,
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  color: a.accent,
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  marginBottom: 6,
+                }}
+              >
+                {a.name}
+              </div>
+              <div style={{ fontFamily: FONT.mono, fontSize: 10, color: C.text2, lineHeight: 1.55 }}>
+                <div>latency {formatMs(a.latencyMs)}</div>
+                <div>{a.tokps ? `${a.tokps.toLocaleString()} tok/s` : "tok/s pending"}</div>
+                <div style={{ color: C.faint, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {usage}
+                </div>
+                {timeInfo && (
+                  <div style={{ color: C.faint2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    {timeInfo}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function ProofMetric({ label, value, color }: { label: string; value: string; color: string }) {
+  return (
+    <div style={{ minWidth: 0, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 10px", background: C.bg }}>
+      <div style={{ fontSize: 8.5, color: C.faint, fontFamily: FONT.mono, letterSpacing: ".08em", marginBottom: 5 }}>
+        {label}
+      </div>
+      <div
+        style={{
+          fontSize: 11.5,
+          color,
+          fontFamily: FONT.mono,
+          fontWeight: 700,
+          whiteSpace: "nowrap",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+        }}
+        title={value}
+      >
+        {value}
+      </div>
+    </div>
+  );
+}
+
+function formatMs(ms?: number): string {
+  if (!ms) return "pending";
+  return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms)}ms`;
+}
+
+function formatUsage(usage: AgentVM["usage"], fallbackTokens: number): string {
+  if (usage) {
+    const prompt = typeof usage.prompt_tokens === "number" ? usage.prompt_tokens.toLocaleString() : "n/a";
+    const completion = typeof usage.completion_tokens === "number" ? usage.completion_tokens.toLocaleString() : "n/a";
+    const total = typeof usage.total_tokens === "number" ? usage.total_tokens.toLocaleString() : "n/a";
+    return `usage p${prompt} c${completion} t${total}`;
+  }
+  return fallbackTokens ? `${fallbackTokens.toLocaleString()} output tokens` : "tokens pending";
+}
+
+function formatTimeInfo(timeInfo: AgentVM["timeInfo"]): string {
+  if (!timeInfo) return "";
+  const keys = ["total_time", "queue_time", "prompt_time", "completion_time"];
+  const parts = keys.flatMap((key) => {
+    const value = timeInfo[key];
+    if (typeof value !== "number") return [];
+    return `${key.replace("_time", "")} ${formatSeconds(value)}`;
+  });
+  return parts.length ? `time_info ${parts.join(" ")}` : "";
+}
+
+function formatSeconds(value: number): string {
+  return value >= 1000 ? `${Math.round(value)}ms` : `${value.toFixed(2)}s`;
 }
 
 function AgentCard({ a }: { a: AgentVM }) {

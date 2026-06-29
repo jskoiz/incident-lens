@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { C, FONT } from "@/lib/theme";
 import { AgentVM, RunVM } from "./vm";
 
@@ -101,12 +102,12 @@ export function AnalysisView({
         }}
       >
         <div style={{ position: "relative", width: 288, height: 152, flex: "none" }}>
-          <img
+          <Image
             src="/sample/dashboard.png"
             alt="dashboard"
+            fill
+            sizes="288px"
             style={{
-              width: "100%",
-              height: "100%",
               objectFit: "cover",
               objectPosition: "top",
               borderRadius: 8,

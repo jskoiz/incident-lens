@@ -14,6 +14,10 @@ export const dynamic = "force-dynamic";
 const enc = new TextEncoder();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 function extractFinding(text: string, fallback: string): string {
   const m = text.match(/FINDING:\s*(.+)\s*$/im);
   if (m) return m[1].trim();
@@ -55,13 +59,13 @@ export async function POST(req: NextRequest) {
       if (mode === "live") {
         try {
           await runLive(packet, send, (t) => (totalTokens += t));
-        } catch (err: any) {
+        } catch (err: unknown) {
           mode = "demo";
           send({
             type: "run_start",
             mode: "demo",
             model: MODEL,
-            reason: `Live inference unavailable (${String(err?.message || err).slice(0, 120)}) — playing back recorded sample.`,
+            reason: `Live inference unavailable (${errorMessage(err).slice(0, 120)}) — playing back recorded sample.`,
           });
           totalTokens = await runDemo(send);
         }
@@ -140,9 +144,9 @@ async function runLive(
   // committed to live and a later failure only marks that agent errored.
   try {
     await runSpecialist(SPECIALISTS[0]);
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (!announced) throw err; // -> outer catch -> demo playback
-    send({ type: "agent_error", agent: SPECIALISTS[0], message: String(err?.message || err).slice(0, 160) });
+    send({ type: "agent_error", agent: SPECIALISTS[0], message: errorMessage(err).slice(0, 160) });
   }
   await Promise.all(SPECIALISTS.slice(1).map((a) => runSpecialistSafe(a, runSpecialist, send)));
 
@@ -168,8 +172,8 @@ async function runLive(
       tokps: stats.tokps,
       tokens: stats.tokens,
     });
-  } catch (err: any) {
-    send({ type: "agent_error", agent: "commander", message: String(err?.message || err).slice(0, 160) });
+  } catch (err: unknown) {
+    send({ type: "agent_error", agent: "commander", message: errorMessage(err).slice(0, 160) });
     send({
       type: "commander_done",
       plan: DEMO_COMMANDER_PLAN,
@@ -187,8 +191,8 @@ async function runSpecialistSafe(
 ) {
   try {
     await run(agent);
-  } catch (err: any) {
-    send({ type: "agent_error", agent, message: String(err?.message || err).slice(0, 160) });
+  } catch (err: unknown) {
+    send({ type: "agent_error", agent, message: errorMessage(err).slice(0, 160) });
   }
 }
 

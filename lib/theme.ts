@@ -29,8 +29,8 @@ export const C = {
 } as const;
 
 export const FONT = {
-  sans: "'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-  mono: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
+  sans: "var(--font-plex-sans), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+  mono: "var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace",
 } as const;
 
 // Per-agent accent colors (match design).

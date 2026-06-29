@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { C, FONT } from "@/lib/theme";
 import { IncidentPacket } from "@/lib/types";
 import { INGEST_SUMMARY, INTAKE_LOG_LINES } from "@/lib/sampleIncident";
@@ -75,19 +76,22 @@ export function IntakeView({
             <CardTitle>Dashboard screenshot</CardTitle>
             <Tag color={C.blue}>image</Tag>
           </Row>
-          <img
-            src="/sample/dashboard.png"
-            alt="Checkout latency dashboard"
-            style={{
-              width: "100%",
-              height: 168,
-              objectFit: "cover",
-              objectPosition: "top",
-              display: "block",
-              borderRadius: 8,
-              border: `1px solid ${C.border}`,
-            }}
-          />
+          <div style={{ position: "relative", width: "100%", height: 168 }}>
+            <Image
+              src="/sample/dashboard.png"
+              alt="Checkout latency dashboard"
+              fill
+              priority
+              sizes="(max-width: 768px) 100vw, 520px"
+              style={{
+                objectFit: "cover",
+                objectPosition: "top",
+                display: "block",
+                borderRadius: 8,
+                border: `1px solid ${C.border}`,
+              }}
+            />
+          </div>
         </Card>
 
         {/* ingest summary */}

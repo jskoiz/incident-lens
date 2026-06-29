@@ -48,11 +48,31 @@ npm run capture
   whether tokens were provider-reported or estimated, and per-agent
   latency/throughput/usage/`time_info`.
 
-It passes the environment through unchanged, so with `CEREBRAS_API_KEY` set it
-captures a `live` run (real Cerebras telemetry) and without it a `demo` run. The
-script never prints or stores the API key or request bodies. `exports/` is
-git-ignored; attach a `live` summary to a submission manually if you want to share
-measured proof. Use this to produce the latency/token evidence judges can inspect.
+It loads the same local `.env` files that Next uses, passes that environment
+through unchanged, and reports only whether `CEREBRAS_API_KEY` is available to
+the server. The final captured mode is taken from the streamed `run_start` event,
+so the console cannot pre-claim `demo` or `live` before the server decides. With
+a usable key it captures a `live` run with measured Cerebras latency and any
+provider `usage` / `time_info`; without a key, or if live inference fails, it
+captures a clearly labeled `demo` playback run.
+
+The script never prints or stores the API key or request bodies. `exports/` is
+git-ignored; attach a `live` summary to a submission manually if you want to
+share measured proof. Use this to produce the latency/token evidence judges can
+inspect.
+
+Token counts have two possible meanings:
+
+- `tokens_estimated: false` means token counts came from provider `usage`.
+- `tokens_estimated: true` means the app estimated tokens from output length
+  because provider usage was absent in the stream.
+- `tokens_estimated: null` in per-agent capture fields means the field was not
+  applicable for that event, usually demo playback or missing telemetry.
+
+The Speed view has mixed proof semantics by design: the Cerebras bars replay the
+completed run's per-agent latencies when the captured or browser run is live;
+the GPU baseline remains a simulated estimate and is not a second provider
+benchmark.
 
 ## Live Cerebras Validation
 

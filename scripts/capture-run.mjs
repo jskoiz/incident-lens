@@ -1,18 +1,22 @@
 #!/usr/bin/env node
 // Capture a full /api/analyze run to exports/ as a reproducible proof artifact.
-// With CEREBRAS_API_KEY set this records a LIVE Cerebras run; without it, a
-// clearly-labeled DEMO PLAYBACK run. Writes the raw NDJSON stream plus a compact
-// summary. Never prints or persists the API key or request bodies.
 import { spawn } from "child_process";
 import net from "net";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import nextEnv from "@next/env";
 
 const __filename = fileURLToPath(import.meta.url);
 const root = path.resolve(path.dirname(__filename), "..");
 const nextBin = path.join(root, "node_modules", "next", "dist", "bin", "next");
 const exportsDir = path.join(root, "exports");
+const { loadEnvConfig } = nextEnv;
+
+// Match Next dev's .env loading before reporting key availability. This keeps
+// capture output aligned with the server without printing any secret values.
+loadEnvConfig(root, true);
+
 const timeoutMs = Number(process.env.INCIDENT_LENS_CAPTURE_TIMEOUT_MS || 120_000);
 
 function getFreePort() {
@@ -105,10 +109,11 @@ function summarize(events) {
 async function main() {
   const port = await getFreePort();
   const baseUrl = `http://127.0.0.1:${port}`;
-  // Pass the environment through unchanged: a configured CEREBRAS_API_KEY yields
-  // a live capture; its absence yields a demo capture.
+  // Pass the loaded environment through unchanged. The final mode is read from
+  // the stream, since a configured key can still fall back to demo if live
+  // inference is unavailable.
   const env = { ...process.env, NEXT_TELEMETRY_DISABLED: "1", PORT: String(port) };
-  const live = !!process.env.CEREBRAS_API_KEY;
+  const hasServerKey = !!process.env.CEREBRAS_API_KEY;
   const child = spawn(process.execPath, [nextBin, "dev", "-H", "127.0.0.1", "-p", String(port)], {
     cwd: root,
     env,
@@ -126,7 +131,11 @@ async function main() {
   };
 
   try {
-    console.log(`Capturing a ${live ? "LIVE" : "DEMO"} run (key ${live ? "present" : "absent"})...`);
+    console.log(
+      `Capturing /api/analyze run (CEREBRAS_API_KEY available to server: ${
+        hasServerKey ? "yes" : "no"
+      }; final mode comes from stream)...`,
+    );
     await waitForApp(baseUrl, Date.now() + timeoutMs, () => serverLog);
     const res = await fetch(`${baseUrl}/api/analyze`, {
       method: "POST",

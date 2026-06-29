@@ -26,8 +26,9 @@ npm run dev          # http://localhost:3009
 ```
 
 Open the app, press **Run incident analysis**, and watch the swarm stream. The
-**Speed** tab replays the completed Cerebras run against a GPU baseline that is
-explicitly labeled as simulated.
+**Speed** tab replays the completed run: in live mode the Cerebras bars use the
+measured per-agent latencies from that run, while the GPU baseline is the only
+simulated side and is labeled that way.
 
 The Intake screen starts with the bundled incident loaded, then lets you replace
 the screenshot, edit the log excerpt, edit the runbook, and edit the support note
@@ -40,10 +41,14 @@ sent as in-memory `data_url` values and are not written to project files.
 - With `CEREBRAS_API_KEY` set, the app calls Gemma 4 on Cerebras live — the UI shows
   a green **● LIVE INFERENCE** badge, real latency / token metrics, and any
   Cerebras `usage` / `time_info` telemetry returned by the stream.
+- If Cerebras does not return provider token usage, the UI and capture summary
+  mark token counts as `tokens_estimated` so estimated totals are not confused
+  with provider-reported usage.
 - Without a key (or if the API is unreachable) it streams deterministic
   packet-aware fallback output, clearly labeled **▶ DEMO PLAYBACK**. Playback is
   never presented as live.
-- The Speed tab does not call a second provider. Its GPU baseline is a simulated
+- The Speed tab does not call a second provider. Its Cerebras side reflects the
+  completed run when live inference was used; its GPU baseline is a simulated
   comparison estimate and is labeled that way in the app.
 
 ## Architecture
@@ -67,13 +72,16 @@ Cerebras credentials are read **server-side only** and never reach the client bu
 Local non-interactive checks:
 
 ```bash
+npm run verify
 npm run lint
 npm run typecheck
 npm run build
 npm run smoke:api
+npm run capture
 ```
 
 `npm run smoke:api` starts a temporary localhost Next server with
 `CEREBRAS_API_KEY` blanked and validates the `/api/analyze` NDJSON stream contract
 without printing secrets or raw model output. See `docs/verification.md` for the
-full harness, live Cerebras validation, browser smoke steps, and audit posture.
+full harness, live Cerebras validation, browser smoke steps, capture artifact
+format, and audit posture.

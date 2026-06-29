@@ -2,6 +2,7 @@
 import Image from "next/image";
 import { C, FONT } from "@/lib/theme";
 import { IncidentPacket } from "@/lib/types";
+import { buildPlanMarkdownFilename, exportPlanMarkdown } from "@/lib/exportPlan";
 import { AgentVM, RunVM } from "./vm";
 
 export function AnalysisView({
@@ -34,6 +35,33 @@ export function AnalysisView({
   const runLabel = run.done ? "Analysis complete" : run.running ? "Swarm analyzing…" : "Idle — press Run";
   const plan = run.plan;
   const openQuestions = plan?.open_questions ?? [];
+  const exportPlan = () => {
+    if (!plan) return;
+    const generatedAt = new Date().toISOString();
+    const markdown = exportPlanMarkdown({
+      incident,
+      plan,
+      run: {
+        generatedAt,
+        mode: run.mode,
+        model: run.model,
+        totalMs: run.totalMs,
+        totalTokens: run.totalTokens,
+        tokensEstimated: run.tokensEstimated,
+        baselineSimulated: run.baselineSimulated,
+        usage: run.usage,
+      },
+    });
+    const blob = new Blob([markdown], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = buildPlanMarkdownFilename(incident, generatedAt);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <main className="il-main il-main-analysis">
@@ -241,6 +269,24 @@ export function AnalysisView({
                 </div>
               )}
             </div>
+            <button
+              type="button"
+              onClick={exportPlan}
+              className="il-btn-ghost"
+              style={{
+                border: `1px solid #2a3140`,
+                cursor: "pointer",
+                fontSize: 12,
+                fontWeight: 600,
+                color: C.text2,
+                background: C.panelAlt,
+                padding: "8px 12px",
+                borderRadius: 8,
+                whiteSpace: "nowrap",
+              }}
+            >
+              Export plan
+            </button>
             <div className="il-commander-confidence" style={{ textAlign: "right" }}>
               <div style={{ fontSize: 9, color: C.faint, fontFamily: FONT.mono, letterSpacing: ".08em" }}>
                 CONFIDENCE

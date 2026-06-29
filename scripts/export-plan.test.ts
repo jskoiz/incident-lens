@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import { buildDemoCommanderPlan } from "../lib/demoPlayback";
+import { buildPlanMarkdownFilename, exportPlanMarkdown } from "../lib/exportPlan";
+import { createSampleIncident } from "../lib/sampleIncident";
+
+const generatedAt = "2026-06-29T08:00:00.000Z";
+const incident = createSampleIncident("data:image/png;base64,example");
+const plan = buildDemoCommanderPlan(incident);
+
+const demoMarkdown = exportPlanMarkdown({
+  incident,
+  plan,
+  run: {
+    generatedAt,
+    mode: "demo",
+    model: "gemma-4-31b",
+    totalMs: 2432,
+    totalTokens: 1234,
+    tokensEstimated: true,
+    baselineSimulated: true,
+    usage: { prompt_tokens: 100, completion_tokens: 200, total_tokens: 300 },
+  },
+});
+
+assert.match(demoMarkdown, /^# Incident Action Plan: Checkout failures across all regions/m);
+assert.match(demoMarkdown, /## Triage/);
+assert.match(demoMarkdown, /## Most Likely Root Cause/);
+assert.match(demoMarkdown, /## Disagreements \/ Open Questions/);
+assert.match(demoMarkdown, /## Blast Radius/);
+assert.match(demoMarkdown, /## Immediate Fix Steps/);
+assert.match(demoMarkdown, /## Commands \/ Checks To Run Next/);
+assert.match(demoMarkdown, /## Customer \/ Support Message/);
+assert.match(demoMarkdown, /## Postmortem Outline/);
+assert.match(demoMarkdown, /## Source Attribution/);
+assert.match(demoMarkdown, /Run mode: DEMO PLAYBACK/);
+assert.match(demoMarkdown, /Demo playback cannot inspect screenshot pixels live/);
+assert.match(demoMarkdown, /Model: gemma-4-31b/);
+assert.match(demoMarkdown, /Total latency: 2\.4s/);
+assert.match(demoMarkdown, /Tokens: 1,234 estimated/);
+assert.match(demoMarkdown, /API usage: prompt 100, completion 200, total 300/);
+assert.match(demoMarkdown, /GPU baseline simulated \(not a live second-provider measurement\)/);
+assert.match(demoMarkdown, /\[latency-dashboard\] Checkout latency dashboard \(image\/png\)/);
+assert.match(demoMarkdown, /\[payment-errors\] payment-service/);
+assert.match(demoMarkdown, /\[checkout-runbook\] RB-204 - Checkout latency escalation/);
+assert.match(demoMarkdown, /\[support-notes\] Support report/);
+assert.doesNotMatch(demoMarkdown, /data:image\/png;base64/);
+
+const liveMarkdown = exportPlanMarkdown({
+  incident,
+  plan,
+  run: {
+    generatedAt,
+    mode: "live",
+    model: "gemma-4-31b",
+    totalMs: 980,
+    totalTokens: 456,
+    baselineSimulated: true,
+  },
+});
+assert.match(liveMarkdown, /Run mode: LIVE INFERENCE/);
+assert.match(liveMarkdown, /Total latency: 980ms/);
+
+assert.equal(buildPlanMarkdownFilename(incident, generatedAt), "inc-4471-action-plan-20260629T080000Z.md");

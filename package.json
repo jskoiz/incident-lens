@@ -8,12 +8,13 @@
     "build": "next build",
     "start": "next start -p 3009",
     "lint": "eslint .",
+    "test:export": "tsc --outDir /tmp/incident-lens-export-plan-test --module CommonJS --moduleResolution node --target ES2022 --esModuleInterop --skipLibCheck --strict --noEmit false scripts/export-plan.test.ts lib/exportPlan.ts lib/demoPlayback.ts lib/theme.ts lib/types.ts lib/sampleIncident.ts && node /tmp/incident-lens-export-plan-test/scripts/export-plan.test.js",
     "typecheck": "tsc --noEmit --incremental false",
     "test": "node --test tests/commander.test.mjs",
     "gen:sample": "node scripts/build-sample-image.mjs",
     "smoke:api": "node scripts/smoke-api.mjs",
     "capture": "node scripts/capture-run.mjs",
-    "verify": "npm run lint && npm run typecheck && npm run test && npm run build && npm run smoke:api"
+    "verify": "npm run lint && npm run typecheck && npm run test && npm run test:export && npm run build && npm run smoke:api"
   },
   "dependencies": {
     "next": "^15.3.9",

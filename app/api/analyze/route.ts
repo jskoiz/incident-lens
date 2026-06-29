@@ -20,6 +20,10 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+function isAbortError(err: unknown, signal?: AbortSignal): boolean {
+  return !!signal?.aborted || (err instanceof Error && err.name === "AbortError");
+}
+
 function extractFinding(text: string, fallback: string): string {
   const m = text.match(/FINDING:\s*(.+)\s*$/im);
   if (m) return m[1].trim();
@@ -46,59 +50,75 @@ function addUsage(total: CerebrasUsage | undefined, usage?: CerebrasUsage): Cere
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const packet: IncidentPacket = body?.packet ?? (await loadServerSampleIncident());
+  const requestSignal = req.signal;
 
   const stream = new ReadableStream({
     async start(controller) {
-      const send = (e: AnalyzeEvent) => controller.enqueue(enc.encode(JSON.stringify(e) + "\n"));
+      let closed = false;
+      const close = () => {
+        if (closed) return;
+        closed = true;
+        if (requestSignal.aborted) return;
+        controller.close();
+      };
+      const send = (e: AnalyzeEvent) => {
+        if (closed || requestSignal.aborted) return;
+        controller.enqueue(enc.encode(JSON.stringify(e) + "\n"));
+      };
       const runStart = Date.now();
 
-      const live = hasCredentials();
-      // Probe live availability with the first specialist; if it throws, fall back to demo.
-      let mode: "live" | "demo" = live ? "live" : "demo";
-      let totalTokens = 0;
-      let totalUsage: CerebrasUsage | undefined;
-      let tokensEstimated = false;
-      const recordStats = (stats: StreamStats) => {
-        totalTokens += stats.tokens;
-        totalUsage = addUsage(totalUsage, stats.usage);
-        if (stats.tokens_estimated) tokensEstimated = true;
-      };
+      try {
+        const live = hasCredentials();
+        // Probe live availability with the first specialist; if it throws before
+        // any token arrives, fall back to truthful demo playback.
+        let mode: "live" | "demo" = live ? "live" : "demo";
+        let totalTokens = 0;
+        let totalUsage: CerebrasUsage | undefined;
+        let tokensEstimated = false;
+        const recordStats = (stats: StreamStats) => {
+          totalTokens += stats.tokens;
+          totalUsage = addUsage(totalUsage, stats.usage);
+          if (stats.tokens_estimated) tokensEstimated = true;
+        };
 
-      if (mode === "live") {
-        try {
-          await runLive(packet, send, recordStats);
-        } catch (err: unknown) {
-          mode = "demo";
+        if (mode === "live") {
+          try {
+            await runLive(packet, send, recordStats, requestSignal);
+          } catch (err: unknown) {
+            if (isAbortError(err, requestSignal)) return;
+            mode = "demo";
+            send({
+              type: "run_start",
+              mode: "demo",
+              model: MODEL,
+              baseline_simulated: BASELINE_SIMULATED,
+              reason: `Live inference unavailable (${errorMessage(err).slice(0, 120)}) — playing back packet-aware demo output.`,
+            });
+            totalUsage = undefined;
+            totalTokens = await runDemo(send, packet);
+          }
+        } else {
           send({
             type: "run_start",
             mode: "demo",
             model: MODEL,
             baseline_simulated: BASELINE_SIMULATED,
-            reason: `Live inference unavailable (${errorMessage(err).slice(0, 120)}) — playing back packet-aware demo output.`,
+            reason: "No CEREBRAS_API_KEY configured — playing back packet-aware demo output.",
           });
-          totalUsage = undefined;
           totalTokens = await runDemo(send, packet);
         }
-      } else {
-        send({
-          type: "run_start",
-          mode: "demo",
-          model: MODEL,
-          baseline_simulated: BASELINE_SIMULATED,
-          reason: "No CEREBRAS_API_KEY configured — playing back packet-aware demo output.",
-        });
-        totalTokens = await runDemo(send, packet);
-      }
 
-      send({
-        type: "run_done",
-        total_ms: Date.now() - runStart,
-        total_tokens: Math.round(totalTokens),
-        baseline_simulated: BASELINE_SIMULATED,
-        tokens_estimated: mode === "live" ? tokensEstimated : undefined,
-        usage: totalUsage,
-      });
-      controller.close();
+        send({
+          type: "run_done",
+          total_ms: Date.now() - runStart,
+          total_tokens: Math.round(totalTokens),
+          baseline_simulated: BASELINE_SIMULATED,
+          tokens_estimated: mode === "live" ? tokensEstimated : undefined,
+          usage: totalUsage,
+        });
+      } finally {
+        close();
+      }
     },
   });
 
@@ -117,6 +137,7 @@ async function runLive(
   packet: IncidentPacket,
   send: (e: AnalyzeEvent) => void,
   recordStats: (stats: StreamStats) => void,
+  signal: AbortSignal,
 ) {
   let announced = false;
   const findings: { agent: AgentId; text: string }[] = [];
@@ -137,13 +158,20 @@ async function runLive(
     ];
 
     send({ type: "agent_start", agent });
-    const stats = await streamChat(messages, (text) => {
-      if (!announced) {
-        announced = true; // first token confirms live mode
-        send({ type: "run_start", mode: "live", model: MODEL, baseline_simulated: BASELINE_SIMULATED });
-      }
-      send({ type: "agent_delta", agent, text });
-    });
+    const stats = await streamChat(
+      messages,
+      (text) => send({ type: "agent_delta", agent, text }),
+      {
+        signal,
+        onFirstToken: (ttftMs) => {
+          if (!announced) {
+            announced = true; // first token confirms live mode
+            send({ type: "run_start", mode: "live", model: MODEL, baseline_simulated: BASELINE_SIMULATED });
+          }
+          send({ type: "agent_first_token", agent, ttft_ms: ttftMs, ttft_source: "live_stream" });
+        },
+      },
+    );
     recordStats(stats);
     const finding = extractFinding(stats.text, `${AGENT_META[agent].name} analysis complete.`);
     findings.push({ agent, text: stats.text });
@@ -152,6 +180,8 @@ async function runLive(
       agent,
       finding,
       latency_ms: stats.latency_ms,
+      ttft_ms: stats.ttft_ms,
+      ttft_source: "live_stream",
       tokps: stats.tokps,
       tokens: stats.tokens,
       tokens_estimated: stats.tokens_estimated,
@@ -166,6 +196,7 @@ async function runLive(
   try {
     await runSpecialist(SPECIALISTS[0]);
   } catch (err: unknown) {
+    if (isAbortError(err, signal)) throw err;
     if (!announced) throw err; // -> outer catch -> demo playback
     send({ type: "agent_error", agent: SPECIALISTS[0], message: errorMessage(err).slice(0, 160) });
   }
@@ -183,13 +214,20 @@ async function runLive(
         { role: "user", content: cp.user },
       ],
       (text) => send({ type: "commander_delta", text }),
-      { maxTokens: 900 },
+      {
+        maxTokens: 900,
+        signal,
+        onFirstToken: (ttftMs) =>
+          send({ type: "commander_first_token", ttft_ms: ttftMs, ttft_source: "live_stream" }),
+      },
     );
     recordStats(stats);
     send({
       type: "commander_done",
       plan: parseCommanderPlan(stats.text),
       latency_ms: stats.latency_ms,
+      ttft_ms: stats.ttft_ms,
+      ttft_source: "live_stream",
       tokps: stats.tokps,
       tokens: stats.tokens,
       tokens_estimated: stats.tokens_estimated,
@@ -197,6 +235,7 @@ async function runLive(
       time_info: stats.time_info,
     });
   } catch (err: unknown) {
+    if (isAbortError(err, signal)) throw err;
     send({ type: "agent_error", agent: "commander", message: errorMessage(err).slice(0, 160) });
     // Live specialists succeeded but the Commander call failed: fall back to a
     // deterministic plan, and flag it as degraded so the UI never presents it as
@@ -220,6 +259,7 @@ async function runSpecialistSafe(
   try {
     await run(agent);
   } catch (err: unknown) {
+    if (isAbortError(err)) throw err;
     send({ type: "agent_error", agent, message: errorMessage(err).slice(0, 160) });
   }
 }
@@ -237,8 +277,13 @@ async function runDemo(send: (e: AnalyzeEvent) => void, packet: IncidentPacket):
       await sleep(idx * 120);
       send({ type: "agent_start", agent });
       const started = Date.now();
+      let ttftMs = 0;
       const chunks = out.text.match(/.{1,28}/gs) || [out.text];
       for (const c of chunks) {
+        if (!ttftMs) {
+          ttftMs = Math.max(1, Date.now() - started);
+          send({ type: "agent_first_token", agent, ttft_ms: ttftMs, ttft_source: "demo_playback" });
+        }
         send({ type: "agent_delta", agent, text: c });
         await sleep(40);
       }
@@ -249,6 +294,8 @@ async function runDemo(send: (e: AnalyzeEvent) => void, packet: IncidentPacket):
         agent,
         finding: out.finding,
         latency_ms: Date.now() - started,
+        ttft_ms: ttftMs,
+        ttft_source: "demo_playback",
         tokps: 2100 + Math.round(Math.random() * 120),
         tokens,
       });
@@ -258,10 +305,15 @@ async function runDemo(send: (e: AnalyzeEvent) => void, packet: IncidentPacket):
   // Commander
   send({ type: "agent_start", agent: "commander" });
   const cStarted = Date.now();
+  let cTtftMs = 0;
   const summary =
     "Merging Vision · Log · Runbook · Risk findings and ranking remediation options…";
   const cChunks = summary.match(/.{1,24}/gs) || [summary];
   for (const c of cChunks) {
+    if (!cTtftMs) {
+      cTtftMs = Math.max(1, Date.now() - cStarted);
+      send({ type: "commander_first_token", ttft_ms: cTtftMs, ttft_source: "demo_playback" });
+    }
     send({ type: "commander_delta", text: c });
     await sleep(45);
   }
@@ -271,6 +323,8 @@ async function runDemo(send: (e: AnalyzeEvent) => void, packet: IncidentPacket):
     type: "commander_done",
     plan: buildDemoCommanderPlan(packet),
     latency_ms: Date.now() - cStarted,
+    ttft_ms: cTtftMs,
+    ttft_source: "demo_playback",
     tokps: 2108,
     tokens: ctokens,
   });

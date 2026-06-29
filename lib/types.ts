@@ -68,15 +68,20 @@ export interface CerebrasTimeInfo {
   [key: string]: unknown;
 }
 
+export type TtftSource = "live_stream" | "demo_playback";
+
 export type AnalyzeEvent =
   | { type: "run_start"; mode: RunMode; model: string; baseline_simulated: boolean; reason?: string }
   | { type: "agent_start"; agent: AgentId }
+  | { type: "agent_first_token"; agent: AgentId; ttft_ms: number; ttft_source: TtftSource }
   | { type: "agent_delta"; agent: AgentId; text: string }
   | {
       type: "agent_done";
       agent: AgentId;
       finding: string;
       latency_ms: number;
+      ttft_ms?: number;
+      ttft_source?: TtftSource;
       tokps: number;
       tokens: number;
       tokens_estimated?: boolean;
@@ -84,11 +89,14 @@ export type AnalyzeEvent =
       time_info?: CerebrasTimeInfo;
     }
   | { type: "agent_error"; agent: AgentId; message: string }
+  | { type: "commander_first_token"; ttft_ms: number; ttft_source: TtftSource }
   | { type: "commander_delta"; text: string }
   | {
       type: "commander_done";
       plan: CommanderPlan;
       latency_ms: number;
+      ttft_ms?: number;
+      ttft_source?: TtftSource;
       tokps: number;
       tokens: number;
       tokens_estimated?: boolean;

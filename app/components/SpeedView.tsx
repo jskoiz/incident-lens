@@ -160,6 +160,12 @@ export function SpeedView({
   const measuredTokps = totalTokens > 0 ? Math.max(1, Math.round(totalTokens / (cerTotal / 1000))) : 0;
   const cerTokps = measuredTokps ? measuredTokps.toLocaleString() : "pending";
   const multiple = (baseTotal / cerTotal).toFixed(1);
+  const firstToken = firstTokenAgent(agents);
+  const firstTokenValue = firstToken
+    ? `${formatMs(firstToken.ttftMs)} ${formatTtftSource(firstToken)}`
+    : isDemo
+      ? "playback pending"
+      : "pending";
 
   return (
     <main className="il-main il-main-speed">
@@ -208,7 +214,7 @@ export function SpeedView({
         className="il-proof-grid"
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(5,minmax(0,1fr))",
+          gridTemplateColumns: "repeat(6,minmax(0,1fr))",
           gap: 8,
           marginBottom: 14,
           background: C.panelAlt,
@@ -219,6 +225,7 @@ export function SpeedView({
       >
         <ProofCell label="MODEL" value={model || "pending"} color={C.text2} />
         <ProofCell label="RUN MODE" value={modeLabel} color={modeColor} />
+        <ProofCell label="FIRST TOKEN" value={firstTokenValue} color={isDemo ? C.amber : C.green} />
         <ProofCell label="RUNTIME" value={`${(cerTotal / 1000).toFixed(1)}s ${telemetrySource}`} color={C.blue} />
         <ProofCell
           label="TOKENS"
@@ -256,6 +263,9 @@ export function SpeedView({
             </span>
             <span style={{ fontFamily: FONT.mono, fontSize: 12, color: C.green }}>
               {cerTokps} tok/s {telemetrySource}
+            </span>
+            <span style={{ fontFamily: FONT.mono, fontSize: 12, color: isDemo ? C.amber : C.green }}>
+              first token {firstTokenValue}
             </span>
           </div>
           <RaceRows rows={cerRows} spinnerColor={C.orange} spinSpeed={0.7} />
@@ -342,6 +352,7 @@ export function SpeedView({
               {agent.name}
             </div>
             <div>{agent.latencyMs ? `${(agent.latencyMs / 1000).toFixed(1)}s` : "latency pending"}</div>
+            <div>{formatTtft(agent) || "first token pending"}</div>
             <div>
               {agent.tokps ? `${agent.tokps.toLocaleString()} tok/s${speedNote ? ` ${speedNote}` : ""}` : "tok/s pending"}
             </div>
@@ -385,6 +396,26 @@ function ProofCell({ label, value, color }: { label: string; value: string; colo
       </div>
     </div>
   );
+}
+
+function firstTokenAgent(agents: AgentVM[]): AgentVM | undefined {
+  return agents
+    .filter((agent) => typeof agent.ttftMs === "number")
+    .sort((a, b) => (a.ttftMs ?? Number.POSITIVE_INFINITY) - (b.ttftMs ?? Number.POSITIVE_INFINITY))[0];
+}
+
+function formatMs(ms?: number): string {
+  if (typeof ms !== "number") return "pending";
+  return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms)}ms`;
+}
+
+function formatTtftSource(agent: AgentVM): string {
+  return agent.ttftSource === "demo_playback" ? "playback" : "live measured";
+}
+
+function formatTtft(agent: AgentVM): string {
+  if (typeof agent.ttftMs !== "number") return "";
+  return `first token ${formatMs(agent.ttftMs)} ${formatTtftSource(agent)}`;
 }
 
 function RaceRows({ rows, spinnerColor, spinSpeed }: { rows: RaceRow[]; spinnerColor: string; spinSpeed: number }) {

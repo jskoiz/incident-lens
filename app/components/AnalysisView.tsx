@@ -484,6 +484,12 @@ function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM
       : run.totalTokens
         ? `${run.totalTokens.toLocaleString()} output`
         : "pending";
+  const firstToken = firstTokenAgent(agents);
+  const firstTokenValue = firstToken
+    ? `${formatMs(firstToken.ttftMs)} ${formatTtftSource(firstToken)}`
+    : run.mode === "demo"
+      ? "playback pending"
+      : "pending";
 
   return (
     <section
@@ -500,9 +506,10 @@ function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM
         <span style={{ fontSize: 10.5, color: C.faint, fontFamily: FONT.mono }}>{proofCaption}</span>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(5,minmax(0,1fr))", gap: 8, marginBottom: 10 }}>
+      <div className="il-proof-grid" style={{ display: "grid", gridTemplateColumns: "repeat(6,minmax(0,1fr))", gap: 8, marginBottom: 10 }}>
         <ProofMetric label="MODEL" value={run.model || "pending"} color={C.text2} />
         <ProofMetric label="RUN MODE" value={modeText} color={modeColor} />
+        <ProofMetric label="FIRST TOKEN" value={firstTokenValue} color={run.mode === "demo" ? C.amber : C.green} />
         <ProofMetric label="TOTAL RUNTIME" value={runtime} color={C.blue} />
         <ProofMetric label="TOTAL TOKENS" value={totalTokens} color={C.green} />
         <ProofMetric
@@ -516,10 +523,11 @@ function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM
         {agents.map((a) => {
           const timeInfo = formatTimeInfo(a.timeInfo);
           const usage = formatUsage(a.usage, a.tokens);
+          const ttft = formatTtft(a);
           return (
             <div
               key={a.id}
-              title={[usage, timeInfo].filter(Boolean).join(" · ")}
+              title={[ttft ? `first token ${ttft}` : "", usage, timeInfo].filter(Boolean).join(" · ")}
               style={{
                 minWidth: 0,
                 border: `1px solid ${C.border}`,
@@ -543,6 +551,7 @@ function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM
               </div>
               <div style={{ fontFamily: FONT.mono, fontSize: 10, color: C.text2, lineHeight: 1.55 }}>
                 <div>latency {formatMs(a.latencyMs)}</div>
+                <div>first token {ttft || "pending"}</div>
                 <div>
                   {a.tokps ? `${a.tokps.toLocaleString()} tok/s${telemetryNote ? ` ${telemetryNote}` : ""}` : "tok/s pending"}
                 </div>
@@ -588,8 +597,23 @@ function ProofMetric({ label, value, color }: { label: string; value: string; co
 }
 
 function formatMs(ms?: number): string {
-  if (!ms) return "pending";
+  if (typeof ms !== "number") return "pending";
   return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms)}ms`;
+}
+
+function firstTokenAgent(agents: AgentVM[]): AgentVM | undefined {
+  return agents
+    .filter((agent) => typeof agent.ttftMs === "number")
+    .sort((a, b) => (a.ttftMs ?? Number.POSITIVE_INFINITY) - (b.ttftMs ?? Number.POSITIVE_INFINITY))[0];
+}
+
+function formatTtftSource(agent: AgentVM): string {
+  return agent.ttftSource === "demo_playback" ? "playback" : "live measured";
+}
+
+function formatTtft(agent: AgentVM): string {
+  if (typeof agent.ttftMs !== "number") return "";
+  return `${formatMs(agent.ttftMs)} ${formatTtftSource(agent)}`;
 }
 
 function formatUsage(usage: AgentVM["usage"], fallbackTokens: number): string {

@@ -16,6 +16,7 @@ import {
   CommanderPlan,
   IncidentPacket,
   RunMode,
+  TtftSource,
 } from "@/lib/types";
 
 type View = "intake" | "analysis" | "speed";
@@ -27,6 +28,8 @@ interface AgentRec {
   error?: string;
   tokps?: number; // measured/reported
   latencyMs?: number;
+  ttftMs?: number;
+  ttftSource?: TtftSource;
   tokens: number;
   tokensEstimated?: boolean;
   usage?: CerebrasUsage;
@@ -160,6 +163,8 @@ function deriveAgentVM(id: AgentId, rec: AgentRec, now: number): AgentVM {
     error: rec.error,
     tokps,
     latencyMs: rec.latencyMs,
+    ttftMs: rec.ttftMs,
+    ttftSource: rec.ttftSource,
     tokens: rec.tokens,
     tokensEstimated: rec.tokensEstimated,
     usage: rec.usage,
@@ -222,11 +227,19 @@ export default function Page() {
       case "agent_delta":
         agents[e.agent].text += e.text;
         break;
+      case "agent_first_token": {
+        const a = agents[e.agent];
+        a.ttftMs = e.ttft_ms;
+        a.ttftSource = e.ttft_source;
+        break;
+      }
       case "agent_done": {
         const a = agents[e.agent];
         a.status = "done";
         a.finding = e.finding;
         a.latencyMs = e.latency_ms;
+        a.ttftMs = e.ttft_ms ?? a.ttftMs;
+        a.ttftSource = e.ttft_source ?? a.ttftSource;
         a.tokps = e.tokps;
         a.tokens = e.tokens;
         a.tokensEstimated = e.tokens_estimated;
@@ -251,10 +264,18 @@ export default function Page() {
         }
         break;
       }
+      case "commander_first_token": {
+        const a = agents.commander;
+        a.ttftMs = e.ttft_ms;
+        a.ttftSource = e.ttft_source;
+        break;
+      }
       case "commander_done": {
         const a = agents.commander;
         a.status = "done";
         a.latencyMs = e.latency_ms;
+        a.ttftMs = e.ttft_ms ?? a.ttftMs;
+        a.ttftSource = e.ttft_source ?? a.ttftSource;
         a.tokps = e.tokps;
         a.tokens = e.tokens;
         a.tokensEstimated = e.tokens_estimated;

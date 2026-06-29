@@ -8,7 +8,7 @@ import { AgentVM, AgentStatus } from "./components/vm";
 import { C, FONT } from "@/lib/theme";
 import { AGENT_META } from "@/lib/agents";
 import { SAMPLE_INCIDENT } from "@/lib/sampleIncident";
-import { AgentId, AnalyzeEvent, CommanderPlan, RunMode } from "@/lib/types";
+import { AgentId, AnalyzeEvent, CerebrasTimeInfo, CerebrasUsage, CommanderPlan, RunMode } from "@/lib/types";
 
 type View = "intake" | "analysis" | "speed";
 
@@ -19,18 +19,23 @@ interface AgentRec {
   tokps?: number; // measured/reported
   latencyMs?: number;
   tokens: number;
+  usage?: CerebrasUsage;
+  timeInfo?: CerebrasTimeInfo;
   startedAt?: number;
   doneAt?: number;
 }
 
 interface RunRec {
   mode: RunMode | null;
+  model?: string;
   reason?: string;
+  baselineSimulated: boolean;
   running: boolean;
   done: boolean;
   startedAt: number | null;
   totalMs?: number;
   totalTokens: number;
+  usage?: CerebrasUsage;
   commanderStarted: boolean;
   commanderText: string;
   commanderDoneAt: number | null;
@@ -49,6 +54,7 @@ function emptyAgents(): Record<AgentId, AgentRec> {
 function emptyRun(): RunRec {
   return {
     mode: null,
+    baselineSimulated: true,
     running: false,
     done: false,
     startedAt: null,
@@ -133,6 +139,8 @@ function deriveAgentVM(id: AgentId, rec: AgentRec, now: number): AgentVM {
     tokps,
     latencyMs: rec.latencyMs,
     tokens: rec.tokens,
+    usage: rec.usage,
+    timeInfo: rec.timeInfo,
     progressPct,
   };
 }
@@ -171,7 +179,9 @@ export default function Page() {
     switch (e.type) {
       case "run_start":
         run.mode = e.mode;
+        run.model = e.model;
         run.reason = e.reason;
+        run.baselineSimulated = e.baseline_simulated;
         break;
       case "agent_start": {
         const a = agents[e.agent];
@@ -193,6 +203,8 @@ export default function Page() {
         a.latencyMs = e.latency_ms;
         a.tokps = e.tokps;
         a.tokens = e.tokens;
+        a.usage = e.usage;
+        a.timeInfo = e.time_info;
         a.doneAt = Date.now();
         break;
       }
@@ -217,6 +229,8 @@ export default function Page() {
         a.latencyMs = e.latency_ms;
         a.tokps = e.tokps;
         a.tokens = e.tokens;
+        a.usage = e.usage;
+        a.timeInfo = e.time_info;
         a.finding = "Consolidated 4 agent reports into a ranked action plan.";
         a.text = "merging agent findings\nranking remediation options\n✓ action plan ready";
         a.doneAt = Date.now();
@@ -229,6 +243,8 @@ export default function Page() {
         run.done = true;
         run.totalMs = e.total_ms;
         run.totalTokens = e.total_tokens;
+        run.baselineSimulated = e.baseline_simulated;
+        run.usage = e.usage;
         break;
     }
   }, []);
@@ -304,12 +320,15 @@ export default function Page() {
 
   const runVM = {
     mode: r.mode,
+    model: r.model,
     reason: r.reason,
+    baselineSimulated: r.baselineSimulated,
     running: r.running,
     done: r.done,
     startedAt: r.startedAt,
     totalMs: r.totalMs,
     totalTokens: r.totalTokens,
+    usage: r.usage,
     commanderText: r.commanderText,
     commanderStarted: r.commanderStarted,
     plan: r.plan,
@@ -340,7 +359,16 @@ export default function Page() {
           onRerun={run}
         />
       )}
-      {view === "speed" && <SpeedView cerTotalMs={r.totalMs ?? 4200} />}
+      {view === "speed" && (
+        <SpeedView
+          cerTotalMs={r.totalMs ?? 4200}
+          mode={r.mode}
+          model={r.model}
+          totalTokens={r.totalTokens}
+          agents={agentVMs}
+          baselineSimulated={r.baselineSimulated}
+        />
+      )}
 
       <footer
         style={{

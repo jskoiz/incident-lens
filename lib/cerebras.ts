@@ -1,4 +1,5 @@
 import "server-only";
+import type { CerebrasTimeInfo, CerebrasUsage } from "@/lib/types";
 
 // Small isolated provider module for Cerebras Inference (OpenAI-compatible).
 // Credentials are read from the environment server-side only; never logged in full.
@@ -35,6 +36,17 @@ export interface StreamStats {
   tokens: number;
   latency_ms: number;
   tokps: number;
+  usage?: CerebrasUsage;
+  time_info?: CerebrasTimeInfo;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function readTelemetryObject<T extends Record<string, unknown>>(value: unknown): T | undefined {
+  if (!isRecord(value)) return undefined;
+  return { ...value } as T;
 }
 
 /**
@@ -78,6 +90,8 @@ export async function streamChat(
   let text = "";
   let usageTokens = 0;
   let firstTokenAt = 0;
+  let usage: CerebrasUsage | undefined;
+  let time_info: CerebrasTimeInfo | undefined;
 
   for (;;) {
     const { done, value } = await reader.read();
@@ -98,7 +112,13 @@ export async function streamChat(
           text += delta;
           onDelta(delta);
         }
-        if (json.usage?.completion_tokens) usageTokens = json.usage.completion_tokens;
+        const nextUsage = readTelemetryObject<CerebrasUsage>(json.usage);
+        if (nextUsage) {
+          usage = { ...usage, ...nextUsage };
+          if (typeof nextUsage.completion_tokens === "number") usageTokens = nextUsage.completion_tokens;
+        }
+        const nextTimeInfo = readTelemetryObject<CerebrasTimeInfo>(json.time_info);
+        if (nextTimeInfo) time_info = { ...time_info, ...nextTimeInfo };
       } catch {
         // ignore keep-alive / partial frames
       }
@@ -109,5 +129,5 @@ export async function streamChat(
   const tokens = usageTokens || Math.max(1, Math.round(text.length / 4));
   const genMs = firstTokenAt ? Math.max(1, Date.now() - firstTokenAt) : latency_ms;
   const tokps = Math.round((tokens / genMs) * 1000);
-  return { text, tokens, latency_ms, tokps };
+  return { text, tokens, latency_ms, tokps, usage, time_info };
 }

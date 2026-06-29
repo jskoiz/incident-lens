@@ -26,14 +26,18 @@ npm run dev          # http://localhost:3009
 ```
 
 Open the app, press **Run incident analysis**, and watch the swarm stream. The
-**Speed** tab races the Cerebras swarm against a simulated GPU baseline.
+**Speed** tab replays the completed Cerebras run against a GPU baseline that is
+explicitly labeled as simulated.
 
 ### Live vs demo
 
 - With `CEREBRAS_API_KEY` set, the app calls Gemma 4 on Cerebras live — the UI shows
-  a green **● LIVE INFERENCE** badge and real latency / token metrics.
+  a green **● LIVE INFERENCE** badge, real latency / token metrics, and any
+  Cerebras `usage` / `time_info` telemetry returned by the stream.
 - Without a key (or if the API is unreachable) it streams recorded sample outputs,
   clearly labeled **▶ DEMO PLAYBACK**. Playback is never presented as live.
+- The Speed tab does not call a second provider. Its GPU baseline is a simulated
+  comparison estimate and is labeled that way in the app.
 
 ## Architecture
 

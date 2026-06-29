@@ -1,4 +1,4 @@
-import { AgentId, CommanderPlan, RunMode } from "@/lib/types";
+import { AgentId, CerebrasTimeInfo, CerebrasUsage, CommanderPlan, RunMode } from "@/lib/types";
 
 export type AgentStatus = "idle" | "queued" | "running" | "done" | "error";
 
@@ -22,17 +22,22 @@ export interface AgentVM {
   tokps?: number;
   latencyMs?: number;
   tokens: number;
+  usage?: CerebrasUsage;
+  timeInfo?: CerebrasTimeInfo;
   progressPct: number;
 }
 
 export interface RunVM {
   mode: RunMode | null;
+  model?: string;
   reason?: string;
+  baselineSimulated: boolean;
   running: boolean;
   done: boolean;
   startedAt: number | null;
   totalMs?: number;
   totalTokens: number;
+  usage?: CerebrasUsage;
   commanderText: string;
   commanderStarted: boolean;
   plan?: CommanderPlan;

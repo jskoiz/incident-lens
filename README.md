@@ -28,12 +28,19 @@ npm run dev          # http://localhost:3009
 Open the app, press **Run incident analysis**, and watch the swarm stream. The
 **Speed** tab races the Cerebras swarm against a simulated GPU baseline.
 
+The Intake screen starts with the bundled incident loaded, then lets you replace
+the screenshot, edit the log excerpt, edit the runbook, and edit the support note
+before dispatching the swarm. The request body uses the same canonical
+`IncidentPacket` shape for bundled and user-provided evidence; screenshots are
+sent as in-memory `data_url` values and are not written to project files.
+
 ### Live vs demo
 
 - With `CEREBRAS_API_KEY` set, the app calls Gemma 4 on Cerebras live — the UI shows
   a green **● LIVE INFERENCE** badge and real latency / token metrics.
-- Without a key (or if the API is unreachable) it streams recorded sample outputs,
-  clearly labeled **▶ DEMO PLAYBACK**. Playback is never presented as live.
+- Without a key (or if the API is unreachable) it streams deterministic
+  packet-aware fallback output, clearly labeled **▶ DEMO PLAYBACK**. Playback is
+  never presented as live.
 
 ## Architecture
 

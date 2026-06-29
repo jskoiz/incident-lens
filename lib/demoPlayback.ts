@@ -1,42 +1,8 @@
-import { AgentId, CommanderPlan } from "./types";
+import { AgentId, CommanderPlan, IncidentPacket } from "./types";
 import { C } from "./theme";
 
-// Prerecorded specialist outputs used ONLY when live inference is unavailable.
+// Deterministic fallback outputs used ONLY when live inference is unavailable.
 // The UI labels this clearly as "DEMO PLAYBACK" — never presented as live.
-
-export const DEMO_AGENT_OUTPUT: Record<Exclude<AgentId, "commander">, { text: string; finding: string }> = {
-  vision: {
-    text:
-      "Read grafana-checkout-p95.png.\n" +
-      "› p95 latency panel spikes to 4.2s at 14:32 UTC (baseline ~380ms).\n" +
-      "! checkout success rate drops 98% → 61% on the same panel.\n" +
-      "! 5xx cluster isolated to the /checkout route; other routes flat.\n",
-    finding: "Dashboard confirms checkout degradation beginning 14:32 UTC.",
-  },
-  log: {
-    text:
-      "Tailing payment-service (12.4k lines).\n" +
-      "! redis: connection pool exhausted (ECONNREFUSED) repeating from 14:32:07.\n" +
-      "! 1,284 payment timeouts in a 5m window; queue depth 8,912 vs 1,000 threshold.\n" +
-      "✓ correlated to deploy abc123 active since 14:30:54.\n",
-    finding: "Redis pool exhaustion → cascading payment timeouts after deploy abc123.",
-  },
-  runbook: {
-    text:
-      "Searching runbooks + ADRs.\n" +
-      "✓ matched RB-204 (checkout p95 escalation).\n" +
-      "✓ play: check queue depth + payment gateway health; pool saturation common post-deploy.\n",
-    finding: "RB-204 applies — inspect queue depth & gateway health, suspect pool saturation.",
-  },
-  risk: {
-    text:
-      "Computing blast radius.\n" +
-      "! affected: all checkout flows, every region.\n" +
-      "! ~12,400 active carts impacted; ≈ $48k/hr revenue at risk.\n" +
-      "✓ no data loss and no security/privacy exposure detected.\n",
-    finding: "SEV-1 revenue impact ≈ $48k/hr; no security exposure.",
-  },
-};
 
 export const DEMO_COMMANDER_PLAN: CommanderPlan = {
   confidence: "92%",
@@ -80,3 +46,119 @@ export const DEMO_COMMANDER_PLAN: CommanderPlan = {
     "Action items: dynamic pool sizing, deploy canary on checkout path, retry budget caps",
   ],
 };
+
+function nonEmptyLines(value: string): string[] {
+  return value.split("\n").map((line) => line.trim()).filter(Boolean);
+}
+
+function firstSignalLine(lines: string[]): string {
+  return lines.find((line) => /ERROR|WARN|timeout|exhaust|fail|5xx|503/i.test(line)) ?? lines[0] ?? "No log line supplied.";
+}
+
+function utcTime(iso: string): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return `${String(parsed.getUTCHours()).padStart(2, "0")}:${String(parsed.getUTCMinutes()).padStart(2, "0")} UTC`;
+}
+
+export function buildDemoAgentOutput(
+  packet: IncidentPacket,
+): Record<Exclude<AgentId, "commander">, { text: string; finding: string }> {
+  const screenshot = packet.screenshots[0];
+  const log = packet.logs[0];
+  const runbook = packet.runbooks[0];
+  const note = packet.notes[0];
+  const logLines = log ? nonEmptyLines(log.content) : [];
+  const runbookLines = runbook ? nonEmptyLines(runbook.content) : [];
+  const noteText = note?.content.trim() || "No support/customer note supplied.";
+  const signal = firstSignalLine(logLines);
+  const runbookSignal = runbookLines.find((line) => /roll back|rollback|raise|drain|notify|check/i.test(line)) ?? runbookLines[0] ?? "No runbook step supplied.";
+  const started = utcTime(packet.started_at);
+  const services = packet.services.join(", ") || "service list unavailable";
+
+  return {
+    vision: {
+      text:
+        `Read ${screenshot?.label ?? "attached screenshot"}.\n` +
+        `› image payload received as ${screenshot?.mime_type ?? "data URL"} for ${packet.title}.\n` +
+        `✓ preserving screenshot id ${screenshot?.id ?? "none"} for source attribution.\n` +
+        "! demo playback cannot inspect pixels live; live Cerebras mode will analyze the image.\n",
+      finding: `Screenshot evidence attached for ${packet.title}.`,
+    },
+    log: {
+      text:
+        `Tailing ${log?.label ?? "log evidence"} (${logLines.length} lines).\n` +
+        `! primary signal: ${signal}\n` +
+        `› impacted services in packet: ${services}.\n` +
+        `✓ edited log text was included in this analysis request.\n`,
+      finding: `Log evidence points to: ${signal}`,
+    },
+    runbook: {
+      text:
+        `Searching ${runbook?.label ?? "runbook evidence"} (${runbookLines.length} lines).\n` +
+        `✓ matched operator guidance: ${runbookSignal}\n` +
+        "› grounding mitigation steps only in supplied runbook text.\n",
+      finding: `Runbook guidance available: ${runbookSignal}`,
+    },
+    risk: {
+      text:
+        `Computing blast radius for ${packet.severity}.\n` +
+        `! support signal: ${noteText.slice(0, 150)}${noteText.length > 150 ? "..." : ""}\n` +
+        `› incident opened ${started}; ${packet.services.length} services listed.\n` +
+        "✓ no extra customer data was loaded beyond packet notes.\n",
+      finding: `${packet.severity} impact assessment grounded in support note and service list.`,
+    },
+  };
+}
+
+export function buildDemoCommanderPlan(packet: IncidentPacket): CommanderPlan {
+  const logLines = packet.logs[0] ? nonEmptyLines(packet.logs[0].content) : [];
+  const runbookLines = packet.runbooks[0] ? nonEmptyLines(packet.runbooks[0].content) : [];
+  const noteText = packet.notes[0]?.content.trim() || "No customer/support note supplied.";
+  const signal = firstSignalLine(logLines);
+  const runbookSignal = runbookLines.find((line) => /roll back|rollback|raise|drain|notify|check/i.test(line)) ?? "Review the supplied runbook and run the matching first check.";
+  const started = utcTime(packet.started_at);
+
+  return {
+    confidence: "demo",
+    triage: `${packet.severity} · ${packet.title} · opened ${started} · ${packet.services.length} services in packet`,
+    triage_sources: [
+      { label: "LOG", color: C.amber },
+      { label: "RISK", color: C.red },
+    ],
+    root_cause: `Demo playback used the edited packet. The strongest supplied log signal is: ${signal}`,
+    root_sources: [
+      { label: "LOG", color: C.amber },
+      { label: "RUNBOOK", color: C.purple },
+    ],
+    blast: [
+      { text: `${packet.services.length} listed services: ${packet.services.join(", ") || "none"}`, color: C.amber },
+      { text: noteText.slice(0, 120) + (noteText.length > 120 ? "..." : ""), color: C.red },
+      { text: "Image kept in-memory as a data URL for Vision Agent input", color: C.blue },
+      { text: "Playback mode is deterministic; live mode performs model analysis", color: C.green },
+    ],
+    fix_steps: [
+      { n: "1", text: runbookSignal, src: "RUNBOOK", srcColor: C.purple },
+      { n: "2", text: "Verify the primary log signal against the active deploy and affected service.", src: "LOG", srcColor: C.amber },
+      { n: "3", text: "Send a customer/support update using the supplied note context.", src: "RISK", srcColor: C.red },
+      { n: "4", text: "Switch to live Cerebras inference for pixel-level screenshot analysis.", src: "VISION", srcColor: C.blue },
+    ],
+    commands: [
+      { cmd: "kubectl get deploy -A | grep -E 'checkout|payment|worker'" },
+      { cmd: "kubectl logs deploy/payment-service --since=30m | tail -80" },
+      { cmd: "redis-cli INFO clients | grep connected_clients" },
+      { cmd: "kubectl get events --sort-by=.lastTimestamp | tail -40" },
+    ],
+    support_message:
+      noteText.length > 20
+        ? `We are investigating ${packet.title.toLowerCase()}. Current support signal: ${noteText.slice(0, 160)}${noteText.length > 160 ? "..." : ""}`
+        : DEMO_COMMANDER_PLAN.support_message,
+    postmortem_outline: [
+      `Timeline: incident opened ${started}`,
+      `Evidence reviewed: ${packet.screenshots.length} screenshot, ${logLines.length} log lines, ${runbookLines.length} runbook lines`,
+      `Primary log signal: ${signal}`,
+      `Runbook match: ${runbookSignal}`,
+      "Follow-up: replace playback with live Cerebras run for final evidence-backed plan",
+    ],
+  };
+}

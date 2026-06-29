@@ -4,18 +4,14 @@ export interface Screenshot {
   id: string;
   label: string;
   mime_type: string;
-  /** data:image/...;base64,... — resolved server-side for the Vision agent. */
-  data_url?: string;
-  /** Optional path under /public used to lazily resolve data_url on the server. */
-  src_path?: string;
+  /** data:image/...;base64,... — canonical packet image payload. */
+  data_url: string;
 }
 
 export interface LogBlob {
   id: string;
   label: string;
   content: string;
-  /** Approx line count for display; computed if absent. */
-  lines?: number;
 }
 
 export interface RunbookBlob {

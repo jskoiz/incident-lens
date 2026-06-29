@@ -270,7 +270,7 @@ export default function Page() {
           }
         }
       }
-    } catch (err) {
+    } catch {
       if (!ac.signal.aborted) {
         runRef.current.running = false;
         runRef.current.done = true;

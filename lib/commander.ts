@@ -23,6 +23,10 @@ function refs(labels: unknown): EvidenceRef[] {
     .map((label) => ({ label, color: SRC_COLOR[label] }));
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
 /** Best-effort parse of the Commander's JSON output into a typed plan.
  *  Falls back to the demo plan if the model returned unusable JSON. */
 export function parseCommanderPlan(raw: string, fallbackConfidence = "—"): CommanderPlan {
@@ -40,9 +44,9 @@ export function parseCommanderPlan(raw: string, fallbackConfidence = "—"): Com
     return { ...DEMO_COMMANDER_PLAN, confidence: fallbackConfidence };
   }
 
-  const blastRaw = Array.isArray(obj.blast) ? obj.blast : [];
-  const fixRaw = Array.isArray(obj.fix_steps) ? obj.fix_steps : [];
-  const cmdRaw = Array.isArray(obj.commands) ? obj.commands : [];
+  const blastRaw: unknown[] = Array.isArray(obj.blast) ? obj.blast : [];
+  const fixRaw: unknown[] = Array.isArray(obj.fix_steps) ? obj.fix_steps : [];
+  const cmdRaw: unknown[] = Array.isArray(obj.commands) ? obj.commands : [];
 
   const plan: CommanderPlan = {
     confidence: typeof obj.confidence === "string" ? obj.confidence : fallbackConfidence,
@@ -50,20 +54,28 @@ export function parseCommanderPlan(raw: string, fallbackConfidence = "—"): Com
     triage_sources: refs(obj.triage_sources),
     root_cause: typeof obj.root_cause === "string" ? obj.root_cause : DEMO_COMMANDER_PLAN.root_cause,
     root_sources: refs(obj.root_sources),
-    blast: blastRaw.map((b: any) => ({
-      text: String(b?.text ?? ""),
-      color: TONE_COLOR[String(b?.tone)] || C.amber,
-    })).filter((b) => b.text),
-    fix_steps: fixRaw.map((s: any, i: number) => {
-      const src = String(s?.src ?? "").toUpperCase();
+    blast: blastRaw.map((entry) => {
+      const b = isRecord(entry) ? entry : {};
+      return {
+        text: String(b.text ?? ""),
+        color: TONE_COLOR[String(b.tone)] || C.amber,
+      };
+    }).filter((b) => b.text),
+    fix_steps: fixRaw.map((entry, i: number) => {
+      const s = isRecord(entry) ? entry : {};
+      const src = String(s.src ?? "").toUpperCase();
       return {
         n: String(i + 1),
-        text: String(s?.text ?? ""),
+        text: String(s.text ?? ""),
         src: SRC_COLOR[src] ? src : "LOG",
         srcColor: SRC_COLOR[src] || C.amber,
       };
     }).filter((s) => s.text),
-    commands: cmdRaw.map((c: any) => ({ cmd: String(typeof c === "string" ? c : c?.cmd ?? "") })).filter((c) => c.cmd),
+    commands: cmdRaw.map((entry) => {
+      if (typeof entry === "string") return { cmd: entry };
+      const c = isRecord(entry) ? entry : {};
+      return { cmd: String(c.cmd ?? "") };
+    }).filter((c) => c.cmd),
     support_message:
       typeof obj.support_message === "string" ? obj.support_message : DEMO_COMMANDER_PLAN.support_message,
     postmortem_outline: Array.isArray(obj.postmortem_outline)

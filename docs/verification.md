@@ -1,0 +1,82 @@
+# Verification Harness
+
+Incident Lens uses local, non-interactive checks so future agents can validate the
+demo without exposing Cerebras credentials.
+
+## Commands
+
+```bash
+npm run lint
+npm run typecheck
+npm run build
+npm run smoke:api
+```
+
+For a full local gate, run:
+
+```bash
+npm run verify
+```
+
+## What Each Check Covers
+
+- `npm run lint` runs the ESLint CLI with `eslint-config-next`; it does not invoke
+  the removed/deprecated `next lint` flow or open setup prompts.
+- `npm run typecheck` runs TypeScript without incremental output. Direct
+  `npx tsc --noEmit` remains safe because `*.tsbuildinfo` is ignored.
+- `npm run build` proves the Next production build compiles.
+- `npm run smoke:api` starts a temporary local Next dev server on a free localhost
+  port with `CEREBRAS_API_KEY` intentionally blank, posts to `/api/analyze`, and
+  validates the NDJSON event contract:
+  `run_start`, streamed agent deltas, specialist completion, `commander_done`, and
+  `run_done`.
+
+The smoke script prints only aggregate event counts, timing, mode, and token totals.
+It does not print environment variables, raw model output, request bodies, API keys,
+or `.env` contents.
+
+## Live Cerebras Validation
+
+Use the live app for model-access checks:
+
+```bash
+npm run dev
+```
+
+Then open `http://localhost:3009`, run the sample incident, and confirm the UI shows
+`LIVE INFERENCE`, per-agent latency, token metrics, and a Commander plan. Do not
+paste API keys into shell commands or screenshots.
+
+The repository guide also references the local provisioning probe:
+
+```bash
+node /Users/jk/Documents/Codex/2026-06-27/i-n/outputs/cerebras-provisioning-check.mjs --prompt-key --image --stream
+```
+
+Use it only as a local operator check. It prompts for the key and should not be used
+in committed logs or demo recordings.
+
+## Browser Smoke
+
+For UI smoke testing, start the app with `npm run dev` and verify:
+
+- the first screen is the incident workspace, not a landing page;
+- **Run incident analysis** moves to the live analysis view;
+- the mode badge truthfully says `LIVE INFERENCE` or `DEMO PLAYBACK`;
+- specialist panes stream and complete;
+- the Commander plan appears with evidence-backed actions;
+- the Speed view renders a Cerebras-vs-baseline comparison.
+
+Keep screenshots and recordings that might contain private paths, notifications, or
+live credentials out of git.
+
+## Audit Posture
+
+`npm audit` previously reported GHSA-qx2v-qp2m-jg93 through Next's pinned PostCSS
+dependency. `npm audit fix --force` proposed `next@9.3.3`, which would downgrade and
+break the Next 15 / React 19 app.
+
+This project instead pins an npm override for transitive `postcss` to `8.5.10`, the
+patched PostCSS release, and keeps Next on the existing 15.x line. Re-run `npm audit`
+after dependency changes and do not use force-fix unless the app is intentionally
+migrated to a compatible Next release.

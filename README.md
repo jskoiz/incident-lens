@@ -50,3 +50,19 @@ Open the app, press **Run incident analysis**, and watch the swarm stream. The
 | `app/components/*` | TopBar, Intake, Analysis, Speed views |
 
 Cerebras credentials are read **server-side only** and never reach the client bundle.
+
+## Verification
+
+Local non-interactive checks:
+
+```bash
+npm run lint
+npm run typecheck
+npm run build
+npm run smoke:api
+```
+
+`npm run smoke:api` starts a temporary localhost Next server with
+`CEREBRAS_API_KEY` blanked and validates the `/api/analyze` NDJSON stream contract
+without printing secrets or raw model output. See `docs/verification.md` for the
+full harness, live Cerebras validation, browser smoke steps, and audit posture.

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { C, FONT } from "@/lib/theme";
 
 interface Stage {
@@ -52,34 +52,30 @@ export function SpeedView({ cerTotalMs }: { cerTotalMs: number }) {
   const cerTotal = Math.max(1500, Math.round(cerTotalMs || 4200));
   const baseTotal = 38600;
   const [raceT, setRaceT] = useState(0);
-  const [phase, setPhase] = useState<"running" | "done">("running");
   const startRef = useRef(0);
   const rafRef = useRef<number | null>(null);
 
-  const start = () => {
+  const start = useCallback(() => {
     startRef.current = Date.now();
-    setPhase("running");
     setRaceT(0);
     const tick = () => {
       const rt = Date.now() - startRef.current;
       if (rt > FREEZE) {
         setRaceT(FREEZE);
-        setPhase("done");
         return;
       }
       setRaceT(rt);
       rafRef.current = requestAnimationFrame(tick);
     };
     rafRef.current = requestAnimationFrame(tick);
-  };
+  }, []);
 
   useEffect(() => {
     start();
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cerTotal]);
+  }, [cerTotal, start]);
 
   const t = raceT;
   const cerScale = cerTotal / 4200; // stretch/compress stage thresholds to real total

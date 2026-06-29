@@ -18,6 +18,7 @@ export function TopBar({
 }) {
   return (
     <header
+      className="il-topbar"
       style={{
         display: "flex",
         alignItems: "center",
@@ -31,7 +32,7 @@ export function TopBar({
         zIndex: 20,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
+      <div className="il-brand" style={{ display: "flex", alignItems: "center", gap: 11 }}>
         <div
           style={{
             width: 26,
@@ -46,7 +47,7 @@ export function TopBar({
         >
           <div style={{ width: 11, height: 11, border: `2px solid ${C.ink}`, borderRadius: "50%" }} />
         </div>
-        <div>
+        <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: "-.01em", lineHeight: 1 }}>Incident Lens</div>
           <div style={{ fontSize: 10, color: C.faint, fontFamily: FONT.mono, letterSpacing: ".02em", marginTop: 3 }}>
             multimodal incident-response swarm
@@ -58,7 +59,6 @@ export function TopBar({
         style={{
           display: "flex",
           gap: 2,
-          marginLeft: 14,
           background: C.panelAlt,
           border: `1px solid ${C.border}`,
           borderRadius: 9,
@@ -80,7 +80,7 @@ export function TopBar({
 
       <div style={{ flex: 1 }} />
 
-      <div style={{ display: "flex", alignItems: "center", gap: 8, fontFamily: FONT.mono, fontSize: 11 }}>
+      <div className="il-metrics" style={{ display: "flex", alignItems: "center", gap: 8, fontFamily: FONT.mono, fontSize: 11 }}>
         <div
           style={{
             display: "flex",

@@ -35,9 +35,9 @@ export function AnalysisView({
   const plan = run.plan;
 
   return (
-    <main style={{ padding: "22px 28px 44px", maxWidth: 1320, width: "100%", margin: "0 auto" }}>
+    <main className="il-main il-main-analysis">
       {/* run controls */}
-      <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 20 }}>
+      <div className="il-analysis-controls" style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 20 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
           <span
             style={{
@@ -94,6 +94,7 @@ export function AnalysisView({
 
       {/* vision multimodal input */}
       <div
+        className="il-vision-panel"
         style={{
           display: "flex",
           gap: 18,
@@ -105,7 +106,7 @@ export function AnalysisView({
           marginBottom: 14,
         }}
       >
-        <div style={{ position: "relative", width: 288, height: 152, flex: "none" }}>
+        <div className="il-vision-shot" style={{ position: "relative", width: 288, height: 152, flex: "none" }}>
           {screenshot ? (
             <Image
               src={screenshot.data_url}
@@ -194,7 +195,7 @@ export function AnalysisView({
       </div>
 
       {/* agent swarm */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(5,1fr)", gap: 12 }}>
+      <div className="il-agent-grid">
         {agents.map((a) => (
           <AgentCard key={a.id} a={a} />
         ))}
@@ -213,6 +214,7 @@ export function AnalysisView({
           }}
         >
           <div
+            className="il-commander-header"
             style={{
               display: "flex",
               alignItems: "center",
@@ -233,7 +235,7 @@ export function AnalysisView({
                   : "merging findings from 4 agents…"}
               </div>
             </div>
-            <div style={{ textAlign: "right" }}>
+            <div className="il-commander-confidence" style={{ textAlign: "right" }}>
               <div style={{ fontSize: 9, color: C.faint, fontFamily: FONT.mono, letterSpacing: ".08em" }}>
                 CONFIDENCE
               </div>
@@ -243,13 +245,13 @@ export function AnalysisView({
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 13 }}>
+          <div className="il-commander-grid">
             {/* triage */}
             {revealStep >= 1 && (
               <div
                 className="il-fade"
                 style={{
-                  gridColumn: "span 2",
+                  gridColumn: "1 / -1",
                   display: "flex",
                   alignItems: "center",
                   gap: 12,
@@ -276,7 +278,7 @@ export function AnalysisView({
               <div
                 className="il-fade"
                 style={{
-                  gridColumn: "span 2",
+                  gridColumn: "1 / -1",
                   background: "rgba(251,90,60,.06)",
                   border: "1px solid rgba(251,90,60,.22)",
                   borderLeft: `3px solid ${C.orangeDeep}`,
@@ -361,7 +363,7 @@ export function AnalysisView({
               <div
                 className="il-fade"
                 style={{
-                  gridColumn: "span 2",
+                  gridColumn: "1 / -1",
                   background: C.bg,
                   border: `1px solid ${C.border}`,
                   borderRadius: 9,
@@ -374,7 +376,7 @@ export function AnalysisView({
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
                   {plan.commands.map((c, i) => (
-                    <div key={i} style={{ fontFamily: FONT.mono, fontSize: 12, color: C.text2 }}>
+                    <div key={i} className="il-command-line" style={{ fontFamily: FONT.mono, fontSize: 12, color: C.text2 }}>
                       <span style={{ color: C.green }}>$ </span>
                       {c.cmd}
                     </div>
@@ -569,6 +571,7 @@ function AgentCard({ a }: { a: AgentVM }) {
   const cardBorder = live ? `${a.accent}55` : a.status === "done" ? "#26303a" : C.border2;
   return (
     <div
+      className="il-agent-card"
       style={{
         background: C.panel,
         border: `1px solid ${cardBorder}`,

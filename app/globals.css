@@ -92,7 +92,8 @@ button {
   align-items: start;
 }
 .il-proof-grid,
-.il-agent-proof-grid {
+.il-agent-proof-grid,
+.il-provider-call-grid {
   min-width: 0;
 }
 .il-command-line,
@@ -185,7 +186,8 @@ button {
     min-width: 0;
   }
   .il-proof-grid,
-  .il-agent-proof-grid {
+  .il-agent-proof-grid,
+  .il-provider-call-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
   .il-agent-grid {
@@ -261,7 +263,8 @@ button {
     grid-template-columns: minmax(0, 1fr);
   }
   .il-proof-grid,
-  .il-agent-proof-grid {
+  .il-agent-proof-grid,
+  .il-provider-call-grid {
     grid-template-columns: minmax(0, 1fr) !important;
   }
   .il-agent-card {

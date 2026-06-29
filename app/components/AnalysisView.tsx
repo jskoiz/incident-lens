@@ -31,8 +31,16 @@ export function AnalysisView({
         ? "Reading dashboard screenshot — scanning latency panels and status tiles…"
         : "Awaiting run — drop a Grafana or status-page screenshot above.";
 
-  const runDotColor = run.done ? C.ink2 : run.running ? C.accent : C.faint;
-  const runLabel = run.done ? "Analysis complete" : run.running ? "Swarm analyzing…" : "Idle — press Run";
+  const baselineRunning = run.baseline?.status === "running";
+  const baselineComplete = run.baseline?.status === "complete";
+  const runDotColor = baselineRunning ? C.accent : run.done ? C.ink2 : run.running ? C.accent : C.faint;
+  const runLabel = baselineRunning
+    ? "OpenAI comparison measuring..."
+    : run.done
+      ? "Provider requests complete"
+      : run.running
+        ? "Cerebras stream active..."
+        : "Idle, start triage";
   const modeColor = run.mode === "live" ? C.accent : C.muted;
   const plan = run.plan;
   const openQuestions = plan?.open_questions ?? [];
@@ -83,6 +91,11 @@ export function AnalysisView({
         <span style={{ fontSize: 11, color: C.faint, fontFamily: FONT.mono }}>
           {incident.severity} · {incident.incident_id} · 5 agents
         </span>
+        {run.runId && (
+          <span style={{ fontSize: 10.5, color: C.faint, fontFamily: FONT.mono }}>
+            {run.runId}
+          </span>
+        )}
         {run.mode && (
           <span
             style={{
@@ -98,6 +111,22 @@ export function AnalysisView({
             title={run.reason}
           >
             {run.mode === "live" ? "● LIVE INFERENCE" : "▶ DEMO PLAYBACK"}
+          </span>
+        )}
+        {baselineComplete && (
+          <span
+            style={{
+              fontSize: 9,
+              fontWeight: 600,
+              letterSpacing: ".08em",
+              fontFamily: FONT.mono,
+              color: C.ink2,
+              border: `1px solid ${C.chipBorder}`,
+              borderRadius: 0,
+              padding: "3px 8px",
+            }}
+          >
+            OPENAI MEASURED
           </span>
         )}
         <div style={{ flex: 1 }} />
@@ -507,14 +536,21 @@ function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM
   // Per-agent throughput qualifier: demo numbers are playback; live numbers are
   // "est" until the provider returns a usage chunk.
   const telemetryNote = run.mode === "demo" ? "playback" : run.tokensEstimated ? "est" : "";
+  const baselineCaption = run.baselineSimulated
+    ? "simulated baseline"
+    : run.baseline?.status === "complete"
+      ? "live OpenAI comparison measured"
+      : run.baseline?.status === "failed"
+        ? "OpenAI comparison failed"
+        : "OpenAI comparison measuring";
   const proofCaption =
     run.mode === "live"
       ? run.tokensEstimated
-        ? "live Cerebras run · latency measured; token counts estimated (no usage in stream)"
-        : "live Cerebras telemetry — measured per agent; no second-provider call"
+        ? `live Cerebras run · latency measured; token counts estimated · ${baselineCaption}`
+        : `live Cerebras telemetry · measured per agent · ${baselineCaption}`
       : run.mode === "demo"
-        ? "deterministic demo playback — figures below are simulated, not measured"
-        : "awaiting first token…";
+        ? `deterministic demo playback · Cerebras figures are playback · ${baselineCaption}`
+        : "awaiting first token...";
   const runtime = run.done && run.totalMs ? formatMs(run.totalMs) : `${elapsed}s`;
   const totalTokens =
     typeof run.usage?.total_tokens === "number"
@@ -528,6 +564,15 @@ function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM
     : run.mode === "demo"
       ? "playback pending"
       : "pending";
+  const baselineValue = run.baselineSimulated
+    ? "SIMULATED FALLBACK"
+    : run.baseline?.status === "complete"
+      ? "OPENAI MEASURED"
+      : run.baseline?.status === "running"
+        ? "OPENAI RUNNING"
+        : run.baseline?.status === "failed"
+          ? "OPENAI FAILED"
+          : "OPENAI PENDING";
 
   return (
     <section
@@ -540,8 +585,11 @@ function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 11 }}>
-        <Label color={C.muted}>RUN PROOF</Label>
-        <span style={{ fontSize: 10.5, color: C.faint, fontFamily: FONT.mono }}>{proofCaption}</span>
+        <Label color={C.muted}>PROVIDER ACTIVITY</Label>
+        <span style={{ fontSize: 10.5, color: C.faint, fontFamily: FONT.mono }}>
+          {run.runId ? `${run.runId} · ` : ""}
+          {proofCaption}
+        </span>
       </div>
 
       <div className="il-proof-grid" style={{ display: "grid", gridTemplateColumns: "repeat(6,minmax(0,1fr))", gap: 8, marginBottom: 8 }}>
@@ -551,11 +599,13 @@ function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM
         <ProofMetric label="TOTAL RUNTIME" value={runtime} color={C.ink2} />
         <ProofMetric label="TOTAL TOKENS" value={totalTokens} color={C.ink2} />
         <ProofMetric
-          label="BASELINE"
-          value={run.baselineSimulated ? "GPU SIMULATED" : "LIVE PROVIDER"}
-          color={run.baselineSimulated ? C.muted : C.ink2}
+          label="COMPARISON"
+          value={baselineValue}
+          color={run.baselineSimulated ? C.muted : run.baseline?.status === "failed" ? C.red : C.ink2}
         />
       </div>
+
+      <ProviderCallStrip agents={agents} run={run} />
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(5,minmax(0,1fr))", gap: 8 }}>
         {agents.map((a) => {
@@ -607,6 +657,80 @@ function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM
         })}
       </div>
     </section>
+  );
+}
+
+function ProviderCallStrip({ agents, run }: { agents: AgentVM[]; run: RunVM }) {
+  const commander = agents.find((agent) => agent.id === "commander");
+  const openAIStatus = run.baselineSimulated
+    ? "not configured"
+    : run.baseline?.status === "complete"
+      ? "stream complete"
+      : run.baseline?.status === "running"
+        ? "request active"
+        : run.baseline?.status === "failed"
+          ? "request failed"
+          : "pending";
+  const openAIDetail = run.baseline?.status === "complete" && run.baseline.totalMs
+    ? `${formatMs(run.baseline.totalMs)} · ${run.baseline.totalTokens?.toLocaleString() ?? "n/a"} tokens`
+    : run.baselineSimulated
+      ? "using labeled estimate"
+      : "waiting for provider metrics";
+  const rows = [
+    {
+      label: "Cerebras",
+      title: run.mode === "live" ? "stream complete" : run.mode === "demo" ? "playback fallback" : "pending",
+      detail: run.totalMs ? `${formatMs(run.totalMs)} · ${run.totalTokens.toLocaleString()} output tokens` : "waiting for first token",
+      color: run.mode === "live" ? C.accent : run.mode === "demo" ? C.muted : C.faint,
+    },
+    {
+      label: "OpenAI",
+      title: openAIStatus,
+      detail: openAIDetail,
+      color: run.baseline?.status === "failed" ? C.red : run.baselineSimulated ? C.muted : C.ink2,
+    },
+    {
+      label: "Commander",
+      title: commander?.status === "done" ? "plan ready" : commander?.status === "running" ? "synthesizing" : "queued",
+      detail: commander?.latencyMs ? `${formatMs(commander.latencyMs)} · evidence-backed plan` : "waiting on specialist outputs",
+      color: commander?.status === "done" ? C.ink2 : commander?.status === "running" ? C.accent : C.faint,
+    },
+  ];
+  return (
+    <div
+      className="il-provider-call-grid"
+      style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(3,minmax(0,1fr))",
+        gap: 8,
+        marginBottom: 8,
+      }}
+    >
+      {rows.map((row) => (
+        <div
+          key={row.label}
+          style={{
+            minWidth: 0,
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            border: `1px solid ${C.border}`,
+            background: C.inset,
+            padding: "9px 10px",
+          }}
+        >
+          <span style={{ width: 6, height: 6, borderRadius: "50%", background: row.color, flex: "none" }} />
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 10.5, color: C.ink2, fontFamily: FONT.mono, fontWeight: 600 }}>
+              {row.label} · {row.title}
+            </div>
+            <div style={{ fontSize: 9.5, color: C.faint, fontFamily: FONT.mono, marginTop: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {row.detail}
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 

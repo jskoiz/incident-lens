@@ -4,7 +4,7 @@ Multimodal incident-response swarm powered by **gemma-4-31b on Cerebras**. Drop 
 incident evidence — dashboard screenshots, logs, runbooks, support notes — and a
 team of specialist agents produces an evidence-backed action plan in seconds.
 
-Implements the `Incident Lens.dc.html` design (Intake / Live Analysis / Speed).
+Implements the `Incident Lens.dc.html` design (Intake / Live Analysis / Telemetry).
 
 ## Agents
 
@@ -25,10 +25,11 @@ cp .env.example .env # add your CEREBRAS_API_KEY
 npm run dev          # http://localhost:3009
 ```
 
-Open the app, choose a bundled incident, press **Run incident analysis**, and watch the swarm stream. The
-**Speed** tab replays the completed run: in live mode the Cerebras bars use the
-measured per-agent latencies from that run, while the GPU baseline is the only
-simulated side and is labeled that way.
+Open the app, choose a bundled incident, press **Run live triage**, and watch the swarm stream. The
+**Telemetry** tab shows the completed provider run: in live mode the Cerebras timeline uses the
+measured per-agent latencies from that run, and an optional OpenAI comparison uses
+live measured calls when `OPENAI_API_KEY` is configured. If no OpenAI key is
+available, the baseline remains a clearly labeled simulated estimate.
 
 The Intake screen starts with a bundled incident loaded, lets you switch between
 bundled sample packets, then lets you replace the screenshot, edit the log
@@ -50,15 +51,18 @@ Bundled incident packets:
 - With `CEREBRAS_API_KEY` set, the app calls Gemma 4 on Cerebras live — the UI shows
   a green **● LIVE INFERENCE** badge, real latency / token metrics, and any
   Cerebras `usage` / `time_info` telemetry returned by the stream.
+- With `OPENAI_API_KEY` set, the Telemetry tab runs the same specialist/Commander
+  prompts against `OPENAI_MODEL` as a live baseline and shows measured OpenAI
+  latency, first-token timing, token rate, and usage when available.
 - If Cerebras does not return provider token usage, the UI and capture summary
   mark token counts as `tokens_estimated` so estimated totals are not confused
   with provider-reported usage.
 - Without a key (or if the API is unreachable) it streams deterministic
   packet-aware fallback output, clearly labeled **▶ DEMO PLAYBACK**. Playback is
   never presented as live.
-- The Speed tab does not call a second provider. Its Cerebras side reflects the
-  completed run when live inference was used; its GPU baseline is a simulated
-  comparison estimate and is labeled that way in the app.
+- The Telemetry tab calls OpenAI only when `OPENAI_API_KEY` is configured. Otherwise,
+  its GPU baseline is a simulated comparison estimate and is labeled that way in
+  the app.
 
 ## Architecture
 
@@ -68,11 +72,12 @@ Bundled incident packets:
 | `lib/sampleIncident.ts` | Bundled incident registry and packet factories |
 | `lib/agents.ts` | Agent metadata + prompt construction |
 | `lib/cerebras.ts` | Server-only Cerebras provider (OpenAI-compatible streaming) |
+| `lib/openai.ts` | Server-only OpenAI baseline provider |
 | `lib/commander.ts` | Parses the Commander's JSON into a typed plan |
 | `lib/demoPlayback.ts` | Recorded fallback outputs |
 | `app/api/analyze/route.ts` | Streams the swarm as NDJSON (live → demo fallback) |
 | `app/page.tsx` | Workspace state machine + stream consumer |
-| `app/components/*` | TopBar, Intake, Analysis, Speed views |
+| `app/components/*` | TopBar, Intake, Analysis, Telemetry views |
 
 Cerebras credentials are read **server-side only** and never reach the client bundle.
 

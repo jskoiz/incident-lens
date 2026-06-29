@@ -168,7 +168,7 @@ export function IntakeView({
               fontFamily: FONT.mono,
             }}
           >
-            BUNDLED INCIDENT PACKET
+            INCIDENT PACKET
           </div>
           <div className="il-wrap-anywhere" style={{ fontSize: 12, color: C.muted, marginTop: 5 }}>
             {summary}
@@ -276,7 +276,7 @@ export function IntakeView({
 
         {/* ingest summary */}
         <Card>
-          <CardTitle>Ingested for this incident</CardTitle>
+          <CardTitle>Evidence queued for analysis</CardTitle>
           <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
             <SummaryRow label="screenshot / dashboard" count={screenshot ? "1" : "0"} />
             <SummaryRow label="log lines" count={String(logLines)} />
@@ -289,7 +289,7 @@ export function IntakeView({
             disabled={sampleLoading}
             style={{ ...ghostButtonStyle, opacity: sampleLoading ? 0.7 : 1 }}
           >
-            {sampleLoading ? "Loading bundled sample..." : "Reload bundled sample"}
+            {sampleLoading ? "Loading sample packet..." : "Reload sample packet"}
           </button>
           {sampleError && <div style={{ color: C.red, fontSize: 10.5, fontFamily: FONT.mono }}>{sampleError}</div>}
         </Card>
@@ -353,9 +353,9 @@ export function IntakeView({
         }}
       >
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 14, fontWeight: 600, color: C.ink }}>Dispatch the swarm</div>
+          <div style={{ fontSize: 14, fontWeight: 600, color: C.ink }}>Start provider triage</div>
           <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>
-            5 specialist agents analyze this edited packet in parallel — nothing leaves the browser before Run.
+            The server sends this packet to configured model endpoints and streams agent output back into this workspace.
           </div>
         </div>
         <button
@@ -378,7 +378,7 @@ export function IntakeView({
             transition: "background .15s",
           }}
         >
-          Run incident analysis <span style={{ fontSize: 15 }}>→</span>
+          Run live triage <span style={{ fontSize: 15 }}>→</span>
         </button>
       </div>
     </main>

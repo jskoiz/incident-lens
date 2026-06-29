@@ -52,6 +52,8 @@ export interface AgentMeta {
 // ---- Streaming protocol (server -> client, NDJSON) ----
 
 export type RunMode = "live" | "demo";
+export type BaselineProvider = "openai";
+export type BaselineStatus = "not_configured" | "running" | "complete" | "failed";
 
 export interface CerebrasUsage {
   prompt_tokens?: number;
@@ -72,6 +74,31 @@ export type TtftSource = "live_stream" | "demo_playback";
 
 export type AnalyzeEvent =
   | { type: "run_start"; mode: RunMode; model: string; baseline_simulated: boolean; reason?: string }
+  | { type: "baseline_start"; provider: BaselineProvider; model: string }
+  | { type: "baseline_agent_start"; provider: BaselineProvider; agent: AgentId }
+  | {
+      type: "baseline_agent_done";
+      provider: BaselineProvider;
+      agent: AgentId;
+      latency_ms: number;
+      ttft_ms?: number;
+      tokps: number;
+      tokens: number;
+      tokens_estimated?: boolean;
+      usage?: CerebrasUsage;
+    }
+  | { type: "baseline_agent_error"; provider: BaselineProvider; agent: AgentId; message: string }
+  | {
+      type: "baseline_done";
+      provider: BaselineProvider;
+      model: string;
+      status: BaselineStatus;
+      total_ms?: number;
+      total_tokens?: number;
+      tokens_estimated?: boolean;
+      usage?: CerebrasUsage;
+      error?: string;
+    }
   | { type: "agent_start"; agent: AgentId }
   | { type: "agent_first_token"; agent: AgentId; ttft_ms: number; ttft_source: TtftSource }
   | { type: "agent_delta"; agent: AgentId; text: string }

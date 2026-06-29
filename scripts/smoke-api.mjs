@@ -101,6 +101,7 @@ async function main() {
   const env = {
     ...process.env,
     CEREBRAS_API_KEY: "",
+    OPENAI_API_KEY: "",
     NEXT_TELEMETRY_DISABLED: "1",
     PORT: String(port),
   };

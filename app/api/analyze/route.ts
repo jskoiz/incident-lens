@@ -5,6 +5,7 @@ import { AgentId, AnalyzeEvent, CerebrasUsage, IncidentPacket } from "@/lib/type
 import { DEFAULT_SAMPLE_INCIDENT_ID, getSampleIncidentDefinition } from "@/lib/sampleIncident";
 import { AGENT_META, SPECIALISTS, buildSpecialistPrompt, buildCommanderPrompt } from "@/lib/agents";
 import { ChatMessage, MODEL, StreamStats, hasCredentials, streamChat } from "@/lib/cerebras";
+import { OPENAI_MODEL, hasOpenAICredentials, streamOpenAIChat } from "@/lib/openai";
 import { parseCommanderPlan } from "@/lib/commander";
 import { buildDemoAgentOutput, buildDemoCommanderPlan } from "@/lib/demoPlayback";
 
@@ -13,7 +14,6 @@ export const dynamic = "force-dynamic";
 
 const enc = new TextEncoder();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const BASELINE_SIMULATED = true;
 const USAGE_TOKEN_FIELDS = ["prompt_tokens", "completion_tokens", "total_tokens"] as const;
 
 function errorMessage(err: unknown): string {
@@ -48,6 +48,22 @@ function addUsage(total: CerebrasUsage | undefined, usage?: CerebrasUsage): Cere
   return Object.keys(next).length ? next : undefined;
 }
 
+function buildSpecialistMessages(agent: AgentId, packet: IncidentPacket): ChatMessage[] {
+  const p = buildSpecialistPrompt(agent, packet);
+  const shot = packet.screenshots[0];
+  const userContent: ChatMessage["content"] =
+    p.multimodal && shot?.data_url
+      ? [
+          { type: "text", text: p.user },
+          { type: "image_url", image_url: { url: shot.data_url } },
+        ]
+      : p.user;
+  return [
+    { role: "system", content: p.system },
+    { role: "user", content: userContent },
+  ];
+}
+
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const packet: IncidentPacket = body?.packet ?? (await loadServerSampleIncident());
@@ -70,6 +86,10 @@ export async function POST(req: NextRequest) {
 
       try {
         const live = hasCredentials();
+        const baselineSimulated = !hasOpenAICredentials();
+        const baselinePromise = baselineSimulated
+          ? Promise.resolve()
+          : runOpenAIBaseline(packet, send, requestSignal);
         // Probe live availability with the first specialist; if it throws before
         // any token arrives, fall back to truthful demo playback.
         let mode: "live" | "demo" = live ? "live" : "demo";
@@ -92,7 +112,7 @@ export async function POST(req: NextRequest) {
               type: "run_start",
               mode: "demo",
               model: MODEL,
-              baseline_simulated: BASELINE_SIMULATED,
+              baseline_simulated: baselineSimulated,
               reason: `Live inference unavailable (${errorMessage(err).slice(0, 120)}) — playing back packet-aware demo output.`,
             });
             totalUsage = undefined;
@@ -103,7 +123,7 @@ export async function POST(req: NextRequest) {
             type: "run_start",
             mode: "demo",
             model: MODEL,
-            baseline_simulated: BASELINE_SIMULATED,
+            baseline_simulated: baselineSimulated,
             reason: "No CEREBRAS_API_KEY configured — playing back packet-aware demo output.",
           });
           totalTokens = await runDemo(send, packet);
@@ -113,10 +133,11 @@ export async function POST(req: NextRequest) {
           type: "run_done",
           total_ms: Date.now() - runStart,
           total_tokens: Math.round(totalTokens),
-          baseline_simulated: BASELINE_SIMULATED,
+          baseline_simulated: baselineSimulated,
           tokens_estimated: mode === "live" ? tokensEstimated : undefined,
           usage: totalUsage,
         });
+        await baselinePromise;
       } finally {
         close();
       }
@@ -144,19 +165,7 @@ async function runLive(
   const findings: { agent: AgentId; text: string }[] = [];
 
   const runSpecialist = async (agent: AgentId) => {
-    const p = buildSpecialistPrompt(agent, packet);
-    const shot = packet.screenshots[0];
-    const userContent: ChatMessage["content"] =
-      p.multimodal && shot?.data_url
-        ? [
-            { type: "text", text: p.user },
-            { type: "image_url", image_url: { url: shot.data_url } },
-          ]
-        : p.user;
-    const messages: ChatMessage[] = [
-      { role: "system", content: p.system },
-      { role: "user", content: userContent },
-    ];
+    const messages = buildSpecialistMessages(agent, packet);
 
     send({ type: "agent_start", agent });
     const stats = await streamChat(
@@ -167,7 +176,7 @@ async function runLive(
         onFirstToken: (ttftMs) => {
           if (!announced) {
             announced = true; // first token confirms live mode
-            send({ type: "run_start", mode: "live", model: MODEL, baseline_simulated: BASELINE_SIMULATED });
+            send({ type: "run_start", mode: "live", model: MODEL, baseline_simulated: !hasOpenAICredentials() });
           }
           send({ type: "agent_first_token", agent, ttft_ms: ttftMs, ttft_source: "live_stream" });
         },
@@ -248,6 +257,103 @@ async function runLive(
       tokps: 0,
       tokens: 0,
       degraded: true,
+    });
+  }
+}
+
+async function runOpenAIBaseline(packet: IncidentPacket, send: (e: AnalyzeEvent) => void, signal: AbortSignal) {
+  const started = Date.now();
+  let totalTokens = 0;
+  let totalUsage: CerebrasUsage | undefined;
+  let tokensEstimated = false;
+  const findings: { agent: AgentId; text: string }[] = [];
+  const recordStats = (stats: StreamStats) => {
+    totalTokens += stats.tokens;
+    totalUsage = addUsage(totalUsage, stats.usage);
+    if (stats.tokens_estimated) tokensEstimated = true;
+  };
+
+  const runSpecialist = async (agent: AgentId) => {
+    send({ type: "baseline_agent_start", provider: "openai", agent });
+    const stats = await streamOpenAIChat(buildSpecialistMessages(agent, packet), () => {}, { signal });
+    recordStats(stats);
+    findings.push({ agent, text: stats.text });
+    send({
+      type: "baseline_agent_done",
+      provider: "openai",
+      agent,
+      latency_ms: stats.latency_ms,
+      ttft_ms: stats.ttft_ms,
+      tokps: stats.tokps,
+      tokens: stats.tokens,
+      tokens_estimated: stats.tokens_estimated,
+      usage: stats.usage,
+    });
+  };
+
+  send({ type: "baseline_start", provider: "openai", model: OPENAI_MODEL });
+  try {
+    try {
+      await runSpecialist(SPECIALISTS[0]);
+    } catch (err: unknown) {
+      if (isAbortError(err, signal)) throw err;
+      send({ type: "baseline_agent_error", provider: "openai", agent: SPECIALISTS[0], message: errorMessage(err).slice(0, 160) });
+    }
+    await Promise.all(
+      SPECIALISTS.slice(1).map(async (agent) => {
+        try {
+          await runSpecialist(agent);
+        } catch (err: unknown) {
+          if (isAbortError(err, signal)) throw err;
+          send({ type: "baseline_agent_error", provider: "openai", agent, message: errorMessage(err).slice(0, 160) });
+        }
+      }),
+    );
+
+    send({ type: "baseline_agent_start", provider: "openai", agent: "commander" });
+    const cp = buildCommanderPrompt(packet, findings);
+    const commanderStats = await streamOpenAIChat(
+      [
+        { role: "system", content: cp.system },
+        { role: "user", content: cp.user },
+      ],
+      () => {},
+      { maxTokens: 900, signal },
+    );
+    recordStats(commanderStats);
+    send({
+      type: "baseline_agent_done",
+      provider: "openai",
+      agent: "commander",
+      latency_ms: commanderStats.latency_ms,
+      ttft_ms: commanderStats.ttft_ms,
+      tokps: commanderStats.tokps,
+      tokens: commanderStats.tokens,
+      tokens_estimated: commanderStats.tokens_estimated,
+      usage: commanderStats.usage,
+    });
+    send({
+      type: "baseline_done",
+      provider: "openai",
+      model: OPENAI_MODEL,
+      status: "complete",
+      total_ms: Date.now() - started,
+      total_tokens: totalTokens,
+      tokens_estimated: tokensEstimated,
+      usage: totalUsage,
+    });
+  } catch (err: unknown) {
+    if (isAbortError(err, signal)) return;
+    send({
+      type: "baseline_done",
+      provider: "openai",
+      model: OPENAI_MODEL,
+      status: "failed",
+      total_ms: Date.now() - started,
+      total_tokens: totalTokens || undefined,
+      tokens_estimated: tokensEstimated || undefined,
+      usage: totalUsage,
+      error: errorMessage(err).slice(0, 160),
     });
   }
 }

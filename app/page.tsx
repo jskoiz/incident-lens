@@ -4,7 +4,7 @@ import { TopBar } from "./components/TopBar";
 import { IntakeView } from "./components/IntakeView";
 import { AnalysisView } from "./components/AnalysisView";
 import { SpeedView } from "./components/SpeedView";
-import { AgentVM, AgentStatus } from "./components/vm";
+import { AgentVM, AgentStatus, BaselineAgentVM, BaselineRunVM } from "./components/vm";
 import { C, FONT } from "@/lib/theme";
 import { AGENT_META } from "@/lib/agents";
 import {
@@ -16,6 +16,7 @@ import {
 import {
   AgentId,
   AnalyzeEvent,
+  BaselineProvider,
   CerebrasTimeInfo,
   CerebrasUsage,
   CommanderPlan,
@@ -44,6 +45,7 @@ interface AgentRec {
 }
 
 interface RunRec {
+  runId?: string;
   mode: RunMode | null;
   model?: string;
   reason?: string;
@@ -60,6 +62,7 @@ interface RunRec {
   commanderText: string;
   commanderDoneAt: number | null;
   plan?: CommanderPlan;
+  baseline?: BaselineRunVM;
 }
 
 const ORDER: AgentId[] = ["vision", "log", "runbook", "risk", "commander"];
@@ -80,6 +83,13 @@ function emptyAgents(): Record<AgentId, AgentRec> {
   );
 }
 
+function emptyBaselineAgents(): Record<AgentId, BaselineAgentVM> {
+  return ORDER.reduce(
+    (acc, id) => ({ ...acc, [id]: { agent: id, status: "queued" as const } }),
+    {} as Record<AgentId, BaselineAgentVM>,
+  );
+}
+
 function emptyRun(): RunRec {
   return {
     mode: null,
@@ -92,6 +102,19 @@ function emptyRun(): RunRec {
     commanderText: "",
     commanderDoneAt: null,
   };
+}
+
+function ensureBaseline(run: RunRec, provider: BaselineProvider, model = "pending"): BaselineRunVM {
+  if (!run.baseline) {
+    run.baseline = {
+      provider,
+      model,
+      status: "running",
+      startedAt: Date.now(),
+      agents: emptyBaselineAgents(),
+    };
+  }
+  return run.baseline;
 }
 
 // Stream-line styling: dim `›` faint, signal `!` ink2, done `✓` ink. Once the
@@ -206,7 +229,8 @@ export default function Page() {
       bump();
       const run = runRef.current;
       // Keep ticking through the reveal animation, then settle.
-      if (!run.running && run.commanderDoneAt && Date.now() - run.commanderDoneAt > 3200) stopLoop();
+      const baselineRunning = run.baseline?.status === "running";
+      if (!run.running && !baselineRunning && run.commanderDoneAt && Date.now() - run.commanderDoneAt > 3200) stopLoop();
       if (!run.running && !run.commanderDoneAt) stopLoop();
     }, 70);
   }, [bump, stopLoop]);
@@ -221,6 +245,67 @@ export default function Page() {
         run.reason = e.reason;
         run.baselineSimulated = e.baseline_simulated;
         break;
+      case "baseline_start": {
+        run.baselineSimulated = false;
+        run.baseline = {
+          provider: e.provider,
+          model: e.model,
+          status: "running",
+          startedAt: Date.now(),
+          agents: emptyBaselineAgents(),
+        };
+        break;
+      }
+      case "baseline_agent_start": {
+        run.baselineSimulated = false;
+        const baseline = ensureBaseline(run, e.provider);
+        baseline.status = "running";
+        baseline.agents[e.agent].status = "running";
+        baseline.agents[e.agent].startedAt = Date.now();
+        break;
+      }
+      case "baseline_agent_done": {
+        run.baselineSimulated = false;
+        const baseline = ensureBaseline(run, e.provider);
+        baseline.agents[e.agent] = {
+          agent: e.agent,
+          status: "done",
+          startedAt: baseline.agents[e.agent].startedAt,
+          doneAt: Date.now(),
+          latencyMs: e.latency_ms,
+          ttftMs: e.ttft_ms,
+          tokps: e.tokps,
+          tokens: e.tokens,
+          tokensEstimated: e.tokens_estimated,
+          usage: e.usage,
+        };
+        break;
+      }
+      case "baseline_agent_error": {
+        run.baselineSimulated = false;
+        const baseline = ensureBaseline(run, e.provider);
+        baseline.agents[e.agent] = {
+          ...baseline.agents[e.agent],
+          agent: e.agent,
+          status: "error",
+          doneAt: Date.now(),
+          error: e.message,
+        };
+        break;
+      }
+      case "baseline_done": {
+        run.baselineSimulated = false;
+        const baseline = ensureBaseline(run, e.provider, e.model);
+        baseline.model = e.model;
+        baseline.status = e.status;
+        baseline.doneAt = Date.now();
+        baseline.totalMs = e.total_ms;
+        baseline.totalTokens = e.total_tokens;
+        baseline.tokensEstimated = e.tokens_estimated;
+        baseline.usage = e.usage;
+        baseline.error = e.error;
+        break;
+      }
       case "agent_start": {
         const a = agents[e.agent];
         a.status = "running";
@@ -337,7 +422,8 @@ export default function Page() {
     const packet = incident;
 
     agentsRef.current = emptyAgents();
-    runRef.current = { ...emptyRun(), running: true, startedAt: Date.now() };
+    const startedAt = Date.now();
+    runRef.current = { ...emptyRun(), runId: `run-${startedAt.toString(36)}`, running: true, startedAt };
     setView("analysis");
     startLoop();
     bump();
@@ -363,6 +449,7 @@ export default function Page() {
           if (!line.trim()) continue;
           try {
             applyEvent(JSON.parse(line) as AnalyzeEvent);
+            bump();
           } catch {
             /* partial frame */
           }
@@ -408,6 +495,7 @@ export default function Page() {
         : "gemma-4-31b on Cerebras · multimodal inference";
 
   const runVM = {
+    runId: r.runId,
     mode: r.mode,
     model: r.model,
     reason: r.reason,
@@ -424,6 +512,7 @@ export default function Page() {
     commanderDegraded: r.commanderDegraded,
     plan: r.plan,
     commanderDoneAt: r.commanderDoneAt,
+    baseline: r.baseline,
   };
 
   return (
@@ -490,6 +579,7 @@ export default function Page() {
       )}
       {view === "speed" && (
         <SpeedView
+          runId={r.runId}
           cerTotalMs={r.totalMs ?? 4200}
           mode={r.mode}
           model={r.model}
@@ -497,6 +587,7 @@ export default function Page() {
           tokensEstimated={r.tokensEstimated}
           agents={agentVMs}
           baselineSimulated={r.baselineSimulated}
+          baseline={r.baseline}
         />
       )}
 

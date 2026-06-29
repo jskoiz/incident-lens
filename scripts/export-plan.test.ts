@@ -61,4 +61,18 @@ const liveMarkdown = exportPlanMarkdown({
 assert.match(liveMarkdown, /Run mode: LIVE INFERENCE/);
 assert.match(liveMarkdown, /Total latency: 980ms/);
 
+const liveOpenAIMarkdown = exportPlanMarkdown({
+  incident,
+  plan,
+  run: {
+    generatedAt,
+    mode: "live",
+    model: "gemma-4-31b",
+    totalMs: 980,
+    totalTokens: 456,
+    baselineSimulated: false,
+  },
+});
+assert.match(liveOpenAIMarkdown, /OpenAI live baseline recorded by run metadata/);
+
 assert.equal(buildPlanMarkdownFilename(incident, generatedAt), "inc-4471-action-plan-20260629T080000Z.md");

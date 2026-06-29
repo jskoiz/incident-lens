@@ -26,8 +26,8 @@ npm run verify
   `npx tsc --noEmit` remains safe because `*.tsbuildinfo` is ignored.
 - `npm run build` proves the Next production build compiles.
 - `npm run smoke:api` starts a temporary local Next dev server on a free localhost
-  port with `CEREBRAS_API_KEY` intentionally blank, posts to `/api/analyze`, and
-  validates the NDJSON event contract:
+  port with `CEREBRAS_API_KEY` and `OPENAI_API_KEY` intentionally blank, posts to
+  `/api/analyze`, and validates the NDJSON event contract:
   `run_start`, streamed agent deltas, specialist completion, `commander_done`, and
   `run_done`.
 
@@ -47,15 +47,18 @@ npm run capture
 - `exports/run-<mode>.summary.json` — mode, model, total runtime, token totals,
   measured first-token latency/TTFT for live streams, token totals, whether
   tokens were provider-reported or estimated, and per-agent
-  latency/TTFT/throughput/usage/`time_info`.
+  latency/TTFT/throughput/usage/`time_info`, plus OpenAI baseline timing when
+  `OPENAI_API_KEY` is configured.
 
 It loads the same local `.env` files that Next uses, passes that environment
-through unchanged, and reports only whether `CEREBRAS_API_KEY` is available to
-the server. The final captured mode is taken from the streamed `run_start` event,
-so the console cannot pre-claim `demo` or `live` before the server decides. With
-a usable key it captures a `live` run with measured Cerebras latency, first-token
-latency/TTFT, and any provider `usage` / `time_info`; without a key, or if live
-inference fails, it captures a clearly labeled `demo` playback run.
+through unchanged, and reports only whether `CEREBRAS_API_KEY` and
+`OPENAI_API_KEY` are available to the server. The final captured mode is taken
+from the streamed `run_start` event, so the console cannot pre-claim `demo` or
+`live` before the server decides. With a usable Cerebras key it captures a
+`live` run with measured Cerebras latency, first-token latency/TTFT, and any
+provider `usage` / `time_info`; without a key, or if live inference fails, it
+captures a clearly labeled `demo` playback run. With a usable OpenAI key, the
+same capture includes live OpenAI baseline status and timing.
 
 The script never prints or stores the API key or request bodies. `exports/` is
 git-ignored; attach a `live` summary to a submission manually if you want to
@@ -71,10 +74,11 @@ Token counts have two possible meanings:
 - `tokens_estimated: null` in per-agent capture fields means the field was not
   applicable for that event, usually demo playback or missing telemetry.
 
-The Speed view has mixed proof semantics by design: the Cerebras bars replay the
-completed run's per-agent latencies when the captured or browser run is live;
-the GPU baseline remains a simulated estimate and is not a second provider
-benchmark.
+The Telemetry view has mixed proof semantics by design: the Cerebras timeline uses the
+completed run's per-agent latencies when the captured or browser run is live.
+When `OPENAI_API_KEY` is configured, the OpenAI baseline uses live measured
+calls; otherwise the GPU baseline remains a simulated estimate and is labeled as
+simulated.
 
 ## Stream Hardening
 
@@ -112,11 +116,12 @@ command, echo it, or include it in committed logs or demo recordings.
 For UI smoke testing, start the app with `npm run dev` and verify:
 
 - the first screen is the incident workspace, not a landing page;
-- **Run incident analysis** moves to the live analysis view;
+- **Run live triage** moves to the live analysis view;
 - the mode badge truthfully says `LIVE INFERENCE` or `DEMO PLAYBACK`;
 - specialist panes stream and complete;
 - the Commander plan appears with evidence-backed actions;
-- the Speed view renders a Cerebras-vs-baseline comparison.
+- the Telemetry view renders a Cerebras-vs-baseline comparison, with OpenAI labeled
+  live measured only when `OPENAI_API_KEY` is configured.
 
 Keep screenshots and recordings that might contain private paths, notifications, or
 live credentials out of git.

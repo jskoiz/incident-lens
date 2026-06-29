@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RunMode } from "@/lib/types";
 import { C, FONT } from "@/lib/theme";
-import type { AgentVM } from "./vm";
+import type { AgentVM, BaselineRunVM } from "./vm";
 
 interface RaceRow {
   name: string;
@@ -82,12 +82,36 @@ function cerebrasSegs(agents: AgentVM[], cerTotal: number): { segs: Seg[]; real:
   };
 }
 
-function baselineSegs(): Seg[] {
+function baselineSegs(baseline: BaselineRunVM | undefined, baseTotal: number): { segs: Seg[]; real: boolean } {
+  const lat = (id: string) => {
+    const a = baseline?.agents[id as keyof BaselineRunVM["agents"]];
+    return a && a.latencyMs ? a.latencyMs : 0;
+  };
+  const haveReal = baseline?.status === "complete" && AGENT_ORDER.every((id) => lat(id) > 0);
+  if (haveReal) {
+    const lv = Math.min(lat("vision"), baseTotal);
+    const specEnd = Math.min(lv + Math.max(lat("log"), lat("runbook"), lat("risk")), Math.max(lv, baseTotal - 1));
+    const clampEnd = (e: number) => Math.min(e, baseTotal);
+    return {
+      real: true,
+      segs: [
+        { name: "Vision", start: 0, end: lv },
+        { name: "Log", start: lv, end: clampEnd(lv + lat("log")) },
+        { name: "Runbook", start: lv, end: clampEnd(lv + lat("runbook")) },
+        { name: "Risk", start: lv, end: clampEnd(lv + lat("risk")) },
+        { name: "Commander", start: specEnd, end: baseTotal },
+      ],
+    };
+  }
   const u = BASELINE_TOTAL_MS / AGENT_ORDER.length;
-  return AGENT_ORDER.map((id, i) => ({ name: AGENT_LABEL[id], start: i * u, end: (i + 1) * u }));
+  return {
+    real: false,
+    segs: AGENT_ORDER.map((id, i) => ({ name: AGENT_LABEL[id], start: i * u, end: (i + 1) * u })),
+  };
 }
 
 export function SpeedView({
+  runId,
   cerTotalMs,
   mode,
   model,
@@ -95,7 +119,9 @@ export function SpeedView({
   tokensEstimated,
   agents,
   baselineSimulated,
+  baseline,
 }: {
+  runId?: string;
   cerTotalMs: number;
   mode: RunMode | null;
   model?: string;
@@ -103,9 +129,16 @@ export function SpeedView({
   tokensEstimated?: boolean;
   agents: AgentVM[];
   baselineSimulated: boolean;
+  baseline?: BaselineRunVM;
 }) {
   const cerTotal = Math.max(1500, Math.round(cerTotalMs || 4200));
-  const baseTotal = BASELINE_TOTAL_MS;
+  const hasRun = mode === "live" || mode === "demo";
+  const baselineComplete = baseline?.status === "complete";
+  const baselineRunning = baseline?.status === "running";
+  const baselineFailed = baseline?.status === "failed";
+  const baselineLive = !!baseline && !baselineSimulated;
+  const baseTotal = baselineComplete && baseline.totalMs ? Math.max(1000, Math.round(baseline.totalMs)) : BASELINE_TOTAL_MS;
+  const raceTotal = Math.max(cerTotal, baseTotal);
   const [raceT, setRaceT] = useState(0);
   const startRef = useRef(0);
   const rafRef = useRef<number | null>(null);
@@ -130,17 +163,17 @@ export function SpeedView({
     return () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
-  }, [cerTotal, start]);
+  }, [baseTotal, cerTotal, start]);
 
-  // One clock in *simulated* milliseconds (0 → baseTotal) so both sides' shown
-  // times stay internally consistent: Cerebras finishes at its real total and
-  // freezes; the simulated baseline runs out to ~38.6s.
-  const t = (raceT / ANIM_MS) * baseTotal;
+  // One replay clock in comparison milliseconds. Each side freezes once its own
+  // measured or simulated total is reached.
+  const t = hasRun ? (raceT / ANIM_MS) * raceTotal : -1;
   const { segs: cerSegs, real: cerReal } = cerebrasSegs(agents, cerTotal);
   const cerRows = segRows(t, cerSegs, C.accent, false);
-  const cerDone = t >= cerTotal;
+  const cerDone = hasRun && t >= cerTotal;
   const cerDoneN = cerRows.filter((r) => r.done).length;
-  const baseRows = segRows(t, baselineSegs(), BASELINE_DONE, true);
+  const { segs: baseSegs, real: baseReal } = baselineSegs(baseline, baseTotal);
+  const baseRows = segRows(t, baseSegs, BASELINE_DONE, true);
   const baseDoneN = baseRows.filter((r) => r.done).length;
 
   const isLive = mode === "live";
@@ -148,19 +181,70 @@ export function SpeedView({
   const modeLabel = isLive ? "LIVE INFERENCE" : isDemo ? "DEMO PLAYBACK" : "NO RUN YET";
   const modeColor = isLive ? C.accent : isDemo ? C.muted : C.faint;
   const speedTitle = isLive
-    ? "Live Cerebras run vs simulated GPU baseline"
+    ? baselineLive
+      ? "Measured provider telemetry for this incident"
+      : "Measured Cerebras telemetry with fallback comparison"
     : isDemo
-      ? "Demo playback vs simulated GPU baseline"
-      : "Run analysis to populate speed proof";
+      ? baselineLive
+        ? "Playback packet with live OpenAI comparison"
+        : "Playback packet with simulated comparison"
+      : "Run triage to populate provider telemetry";
   const telemetrySource = isLive ? (tokensEstimated ? "estimated" : "measured") : isDemo ? "playback" : "pending";
   const speedNote = isDemo ? "playback" : tokensEstimated ? "est" : "";
-  const cerStatus = cerDone ? (isDemo ? "PLAYBACK READY" : "REPORT READY") : "REPLAYING";
-  const cerStatusColor = cerDone ? C.ink2 : C.accent;
-  const cerElapsed = (Math.min(t, cerTotal) / 1000).toFixed(1);
-  const baseElapsed = (Math.min(t, baseTotal) / 1000).toFixed(1);
+  const cerStatus = !hasRun ? "WAITING" : cerDone ? (isDemo ? "PLAYBACK READY" : "REPORT READY") : "REPLAYING";
+  const cerStatusColor = !hasRun ? C.faint : cerDone ? C.ink2 : C.accent;
+  const cerElapsed = hasRun ? (Math.min(t, cerTotal) / 1000).toFixed(1) : "0.0";
+  const baseElapsed = hasRun ? (Math.min(t, baseTotal) / 1000).toFixed(1) : "0.0";
   const measuredTokps = totalTokens > 0 ? Math.max(1, Math.round(totalTokens / (cerTotal / 1000))) : 0;
   const cerTokps = measuredTokps ? measuredTokps.toLocaleString() : "pending";
-  const multiple = (baseTotal / cerTotal).toFixed(1);
+  const multiple = hasRun ? (baseTotal / cerTotal).toFixed(1) : "—";
+  const baselineTokps =
+    !hasRun
+      ? "pending"
+      : baselineComplete && baseline?.totalTokens && baseline.totalMs
+      ? `${Math.max(1, Math.round(baseline.totalTokens / (baseline.totalMs / 1000))).toLocaleString()} tok/s measured`
+      : baselineRunning
+        ? "measuring..."
+        : baselineFailed
+          ? "failed"
+          : `${BASELINE_TOKPS} tok/s estimated`;
+  const baselineStatus = !hasRun
+    ? "WAITING"
+    : baselineComplete
+      ? "STREAM COMPLETE"
+      : baselineRunning
+        ? "REQUEST ACTIVE"
+        : baselineFailed
+          ? "REQUEST FAILED"
+          : "ESTIMATE";
+  const baselineStatusColor = !hasRun ? C.faint : baselineComplete ? C.ink2 : baselineRunning ? C.accent : baselineFailed ? C.red : C.muted;
+  const baselineName = !hasRun
+    ? "Comparison provider"
+    : baselineLive
+      ? `OpenAI · ${baseline?.model ?? "model pending"} · comparison provider`
+      : "Comparison provider · estimated";
+  const baselineHeaderLabel = "Comparison provider";
+  const baselineModeLabel = !hasRun
+    ? "WAITING"
+    : baselineComplete
+      ? "LIVE MEASURED"
+      : baselineRunning
+        ? "LIVE RUNNING"
+        : baselineFailed
+          ? "LIVE FAILED"
+          : "SIMULATED ESTIMATE";
+  const comparisonText =
+    !hasRun
+      ? "Run live triage to capture provider event timings."
+      : baselineLive && baselineComplete
+      ? baseTotal >= cerTotal
+        ? `Cerebras completed ${(baseTotal / cerTotal).toFixed(1)}x faster than OpenAI in this run.`
+        : `OpenAI completed ${(cerTotal / baseTotal).toFixed(1)}x faster than Cerebras in this run.`
+      : baselineLive && baselineRunning
+        ? "OpenAI comparison is still measuring against the completed Cerebras run."
+        : baselineLive && baselineFailed
+          ? "OpenAI comparison failed, so the provider comparison is not complete."
+          : "The measured Cerebras run is shown with an estimated comparison provider.";
   const firstToken = firstTokenAgent(agents);
   const firstTokenValue = firstToken
     ? `${formatMs(firstToken.ttftMs)} ${formatTtftSource(firstToken)}`
@@ -182,20 +266,21 @@ export function SpeedView({
               marginBottom: 9,
             }}
           >
-            DURING INCIDENTS, SECONDS MATTER
+            PROVIDER TELEMETRY
           </div>
           <div style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-.02em", color: C.ink }}>{speedTitle}</div>
           <div style={{ fontSize: 12, color: C.muted, marginTop: 7, lineHeight: 1.45 }}>
-            Cerebras side: <b style={{ color: modeColor }}>{modeLabel}</b> · GPU baseline:{" "}
-            <b style={{ color: C.muted }}>{baselineSimulated ? "SIMULATED ESTIMATE" : "LIVE PROVIDER"}</b>
+            Primary provider: <b style={{ color: modeColor }}>{modeLabel}</b> · {baselineHeaderLabel}:{" "}
+            <b style={{ color: baselineLive ? C.ink2 : C.muted }}>{baselineModeLabel}</b>
           </div>
         </div>
         <button
           onClick={start}
           className="il-btn-ghost"
+          disabled={!hasRun}
           style={{
             border: `1px solid ${C.borderBtn}`,
-            cursor: "pointer",
+            cursor: hasRun ? "pointer" : "not-allowed",
             fontSize: 12,
             fontWeight: 500,
             color: C.ink2,
@@ -203,10 +288,11 @@ export function SpeedView({
             padding: "9px 16px",
             borderRadius: 0,
             flex: "none",
+            opacity: hasRun ? 1 : 0.55,
             transition: "border-color .15s, color .15s",
           }}
         >
-          ↻ Replay race
+          ↻ Replay timing
         </button>
       </div>
 
@@ -224,15 +310,15 @@ export function SpeedView({
         }}
       >
         <ProofCell label="MODEL" value={model || "pending"} color={C.ink2} />
-        <ProofCell label="RUN MODE" value={modeLabel} color={modeColor} />
+        <ProofCell label="RUN ID" value={runId || "pending"} color={C.ink2} />
         <ProofCell label="FIRST TOKEN" value={firstTokenValue} color={C.ink2} />
         <ProofCell label="RUNTIME" value={`${(cerTotal / 1000).toFixed(1)}s ${telemetrySource}`} color={C.ink2} />
+        <ProofCell label="TOKENS" value={totalTokens ? `${totalTokens.toLocaleString()} completion` : "pending"} color={C.ink2} />
         <ProofCell
-          label="TOKENS"
-          value={totalTokens ? `${totalTokens.toLocaleString()} output` : "pending"}
-          color={C.ink2}
+          label="COMPARISON"
+          value={!hasRun ? "pending" : baselineLive ? `${baseline?.model ?? "OpenAI"} ${baselineModeLabel.toLowerCase()}` : "estimated fallback"}
+          color={baselineLive ? C.ink2 : C.muted}
         />
-        <ProofCell label="BASELINE" value="GPU simulated" color={C.muted} />
       </div>
 
       <div className="il-speed-grid">
@@ -255,7 +341,7 @@ export function SpeedView({
               Gemma 4 31B · <span style={{ color: C.accent }}>Cerebras</span>{" "}
               <span style={{ color: modeColor }}>({modeLabel.toLowerCase()})</span>
             </span>
-            <StatusPill color={cerStatusColor}>{cerStatus}</StatusPill>
+            <StatusPill color={cerStatusColor}>{isDemo ? "PLAYBACK COMPLETE" : cerDone ? "STREAM COMPLETE" : cerStatus}</StatusPill>
           </div>
           <div className="il-race-metric" style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
             <span style={{ fontFamily: FONT.mono, fontSize: 40, fontWeight: 700, color: C.ink, lineHeight: 1 }}>
@@ -278,9 +364,11 @@ export function SpeedView({
             }}
           >
             {cerDone
-              ? `All 5 agents complete · full action plan in ${(cerTotal / 1000).toFixed(1)}s`
-              : `${cerDoneN} of 5 agents complete`}
-            {cerReal ? " · bars reflect measured per-agent latency" : ""}
+              ? `5 provider calls complete · action plan streamed in ${(cerTotal / 1000).toFixed(1)}s`
+              : hasRun
+                ? `${cerDoneN} of 5 agents complete`
+                : "waiting for provider events"}
+            {hasRun && cerReal ? " · timeline uses measured per-agent latency" : ""}
           </div>
         </div>
 
@@ -298,15 +386,15 @@ export function SpeedView({
           }}
         >
           <div className="il-race-card-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-            <span style={{ fontSize: 14, fontWeight: 600, color: C.muted }}>Baseline · GPU provider estimate</span>
-            <StatusPill color={C.muted}>SIMULATED</StatusPill>
+            <span style={{ fontSize: 14, fontWeight: 600, color: C.muted }}>{baselineName}</span>
+            <StatusPill color={baselineStatusColor}>{baselineStatus}</StatusPill>
           </div>
           <div className="il-race-metric" style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
             <span style={{ fontFamily: FONT.mono, fontSize: 40, fontWeight: 700, color: C.muted, lineHeight: 1 }}>
               {baseElapsed}
               <span style={{ fontSize: 18, color: C.faint2 }}>s</span>
             </span>
-            <span style={{ fontFamily: FONT.mono, fontSize: 12, color: C.faint }}>{BASELINE_TOKPS} tok/s simulated</span>
+            <span style={{ fontFamily: FONT.mono, fontSize: 12, color: C.faint }}>{baselineTokps}</span>
           </div>
           <RaceRows rows={baseRows} spinnerColor={C.muted} checkColor={C.muted} pendingColor={C.borderBtn} spinSpeed={1.1} />
           <div
@@ -318,7 +406,11 @@ export function SpeedView({
               borderTop: `1px solid ${C.border}`,
             }}
           >
-            {baseDoneN} of 5 complete · simulated ~{(baseTotal / 1000).toFixed(1)}s to full report
+            {hasRun
+              ? `${baseDoneN} of 5 complete · ${baselineLive ? "measured" : "estimated"} ~${(baseTotal / 1000).toFixed(1)}s provider time`
+              : "waiting for comparison provider events"}
+            {hasRun && baseReal ? " · timeline uses measured OpenAI per-agent latency" : ""}
+            {baselineFailed && baseline?.error ? ` · ${baseline.error}` : ""}
           </div>
         </div>
       </div>
@@ -362,15 +454,15 @@ export function SpeedView({
       <div className="il-speed-summary" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 13, marginTop: 24 }}>
         <div style={{ fontFamily: FONT.mono, fontSize: 30, fontWeight: 700, color: C.ink }}>{multiple}×</div>
         <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.45 }}>
-          faster to root cause + fix in this labeled comparison.
+          Measured runtime ratio for this provider comparison.
           <br />
-          {isLive
-            ? "The measured Cerebras run is replayed against a simulated GPU baseline, not a second live provider."
-            : "Recorded demo playback is replayed against a simulated GPU baseline, not live inference."}
+          {comparisonText}
         </div>
       </div>
       <div style={{ textAlign: "center", fontSize: 10, color: C.faint2, fontFamily: FONT.mono, marginTop: 14 }}>
-        Cerebras bars replay measured per-agent latency · GPU baseline is simulated for comparison
+        {hasRun
+          ? `Timeline drawn from provider event timings for this run · ${baselineLive ? "OpenAI comparison uses live measured calls" : "comparison provider is estimated"}`
+          : "Provider event timings appear here after a run"}
       </div>
     </main>
   );

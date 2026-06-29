@@ -68,8 +68,13 @@ async function readNdjson(res) {
 function summarize(events) {
   const runStart = events.find((e) => e.type === "run_start");
   const runDone = events.find((e) => e.type === "run_done");
+  const baselineStart = events.find((e) => e.type === "baseline_start");
+  const baselineDone = events.find((e) => e.type === "baseline_done");
   const doneByAgent = new Map(
     events.filter((e) => e.type === "agent_done").map((e) => [e.agent, e]),
+  );
+  const baselineDoneByAgent = new Map(
+    events.filter((e) => e.type === "baseline_agent_done").map((e) => [e.agent, e]),
   );
   const commander = events.find((e) => e.type === "commander_done");
   const completionEvents = [...doneByAgent.values(), ...(commander ? [commander] : [])];
@@ -92,6 +97,27 @@ function summarize(events) {
     mode: runStart?.mode ?? "unknown",
     model: runStart?.model ?? null,
     baseline_simulated: runDone?.baseline_simulated ?? null,
+    baseline: baselineDone
+      ? {
+          provider: baselineDone.provider,
+          model: baselineDone.model ?? baselineStart?.model ?? null,
+          status: baselineDone.status,
+          total_ms: baselineDone.total_ms ?? null,
+          total_tokens: baselineDone.total_tokens ?? null,
+          tokens_estimated: baselineDone.tokens_estimated ?? null,
+          usage: baselineDone.usage ?? null,
+          error: baselineDone.error ?? null,
+          agents: [...baselineDoneByAgent.values()].map((e) => ({
+            agent: e.agent,
+            latency_ms: e.latency_ms,
+            ttft_ms: e.ttft_ms ?? null,
+            tokps: e.tokps,
+            tokens: e.tokens,
+            tokens_estimated: e.tokens_estimated ?? null,
+            usage: e.usage ?? null,
+          })),
+        }
+      : null,
     total_ms: runDone?.total_ms ?? null,
     first_token_ms: ttftValues.length ? Math.min(...ttftValues) : null,
     first_token_source: ttftValues.length ? completionEvents.find((e) => e.ttft_ms === Math.min(...ttftValues))?.ttft_source ?? null : null,
@@ -124,6 +150,7 @@ async function main() {
   // inference is unavailable.
   const env = { ...process.env, NEXT_TELEMETRY_DISABLED: "1", PORT: String(port) };
   const hasServerKey = !!process.env.CEREBRAS_API_KEY;
+  const hasOpenAIKey = !!process.env.OPENAI_API_KEY;
   const child = spawn(process.execPath, [nextBin, "dev", "-H", "127.0.0.1", "-p", String(port)], {
     cwd: root,
     env,
@@ -144,7 +171,7 @@ async function main() {
     console.log(
       `Capturing /api/analyze run (CEREBRAS_API_KEY available to server: ${
         hasServerKey ? "yes" : "no"
-      }; final mode comes from stream)...`,
+      }, OPENAI_API_KEY available to server: ${hasOpenAIKey ? "yes" : "no"}; final mode comes from stream)...`,
     );
     await waitForApp(baseUrl, Date.now() + timeoutMs, () => serverLog);
     const res = await fetch(`${baseUrl}/api/analyze`, {
@@ -165,7 +192,8 @@ async function main() {
 
     console.log(
       `Captured mode=${summary.mode} model=${summary.model} total_ms=${summary.total_ms} ` +
-        `total_tokens=${summary.total_tokens} tokens_estimated=${summary.tokens_estimated}`,
+        `total_tokens=${summary.total_tokens} tokens_estimated=${summary.tokens_estimated} ` +
+        `baseline=${summary.baseline?.status ?? "none"}`,
     );
     console.log(`Wrote ${path.relative(root, ndjsonPath)} and ${path.relative(root, summaryPath)}`);
   } catch (err) {

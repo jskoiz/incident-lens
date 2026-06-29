@@ -45,7 +45,7 @@ export function exportPlanMarkdown({ incident, plan, run }: ExportPlanInput): st
     `- Baseline comparison: ${
       run.baselineSimulated
         ? "GPU baseline simulated (not a live second-provider measurement)."
-        : "Live provider baseline recorded by run metadata."
+        : "OpenAI live baseline recorded by run metadata."
     }`,
   );
   lines.push("");

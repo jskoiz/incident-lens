@@ -25,7 +25,7 @@ export function TopBar({
   // idle so it never implies live inference before the swarm has run.
   const online = mode === "live" || mode === "demo";
   const dotColor = online ? C.accent : C.faint;
-  const dotTitle = mode === "live" ? "live inference" : mode === "demo" ? "demo playback" : "idle — no run yet";
+  const dotTitle = mode === "live" ? "Cerebras API stream measured" : mode === "demo" ? "demo playback fallback" : "idle, no run yet";
   const modelLabel = model || "gemma-4-31b";
   return (
     <header
@@ -84,7 +84,7 @@ export function TopBar({
         </Tab>
         {showSpeedTab && (
           <Tab on={view === "speed"} onClick={() => setView("speed")}>
-            Speed
+            Telemetry
           </Tab>
         )}
       </nav>

@@ -1,4 +1,13 @@
-import { AgentId, CerebrasTimeInfo, CerebrasUsage, CommanderPlan, RunMode, TtftSource } from "@/lib/types";
+import {
+  AgentId,
+  BaselineProvider,
+  BaselineStatus,
+  CerebrasTimeInfo,
+  CerebrasUsage,
+  CommanderPlan,
+  RunMode,
+  TtftSource,
+} from "@/lib/types";
 
 export type AgentStatus = "idle" | "queued" | "running" | "done" | "error";
 
@@ -32,6 +41,7 @@ export interface AgentVM {
 }
 
 export interface RunVM {
+  runId?: string;
   mode: RunMode | null;
   model?: string;
   reason?: string;
@@ -48,4 +58,33 @@ export interface RunVM {
   commanderDegraded?: boolean;
   plan?: CommanderPlan;
   commanderDoneAt: number | null;
+  baseline?: BaselineRunVM;
+}
+
+export interface BaselineAgentVM {
+  agent: AgentId;
+  status: "queued" | "running" | "done" | "error";
+  startedAt?: number;
+  doneAt?: number;
+  latencyMs?: number;
+  ttftMs?: number;
+  tokps?: number;
+  tokens?: number;
+  tokensEstimated?: boolean;
+  usage?: CerebrasUsage;
+  error?: string;
+}
+
+export interface BaselineRunVM {
+  provider: BaselineProvider;
+  model: string;
+  status: BaselineStatus;
+  startedAt?: number;
+  doneAt?: number;
+  totalMs?: number;
+  totalTokens?: number;
+  tokensEstimated?: boolean;
+  usage?: CerebrasUsage;
+  error?: string;
+  agents: Record<AgentId, BaselineAgentVM>;
 }

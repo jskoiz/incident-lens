@@ -73,6 +73,36 @@ function utcTime(iso: string): string {
   return `${String(parsed.getUTCHours()).padStart(2, "0")}:${String(parsed.getUTCMinutes()).padStart(2, "0")} UTC`;
 }
 
+function hasService(packet: IncidentPacket, pattern: RegExp): boolean {
+  return packet.services.some((service) => pattern.test(service));
+}
+
+function commandSuggestions(packet: IncidentPacket): CommanderPlan["commands"] {
+  if (hasService(packet, /api-gateway|edge-proxy|cert-manager|cdn|webhook/i)) {
+    return [
+      { cmd: "openssl s_client -connect api.example.invalid:443 -servername api.example.invalid </dev/null | openssl x509 -noout -dates", src: "RUNBOOK", srcColor: C.purple },
+      { cmd: "kubectl describe certificate api-gateway-prod", src: "RUNBOOK", srcColor: C.purple },
+      { cmd: "kubectl get ingress api-gateway -o yaml | grep -A3 tls", src: "RUNBOOK", srcColor: C.purple },
+      { cmd: "kubectl rollout restart deploy/edge-proxy", src: "RUNBOOK", srcColor: C.purple },
+    ];
+  }
+
+  if (hasService(packet, /checkout|payment|redis|worker/i)) {
+    return [
+      { cmd: "kubectl rollout undo deploy/payment-service", src: "LOG", srcColor: C.amber },
+      { cmd: "redis-cli CONFIG SET maxclients 200", src: "RUNBOOK", srcColor: C.purple },
+      { cmd: "redis-cli INFO clients | grep connected_clients", src: "RUNBOOK", srcColor: C.purple },
+      { cmd: "kubectl exec queue-worker -- drain --queue payments", src: "RUNBOOK", srcColor: C.purple },
+    ];
+  }
+
+  return [
+    { cmd: "kubectl get deploy -A | grep -E '<affected-service>'", src: "RUNBOOK", srcColor: C.purple },
+    { cmd: "kubectl logs deploy/<affected-service> --since=30m | tail -80", src: "LOG", srcColor: C.amber },
+    { cmd: "kubectl get events --sort-by=.lastTimestamp | tail -40", src: "LOG", srcColor: C.amber },
+  ];
+}
+
 export function buildDemoAgentOutput(
   packet: IncidentPacket,
 ): Record<Exclude<AgentId, "commander">, { text: string; finding: string }> {
@@ -168,10 +198,7 @@ export function buildDemoCommanderPlan(packet: IncidentPacket): CommanderPlan {
       { n: "4", text: "Switch to live Cerebras inference for pixel-level screenshot analysis.", src: "VISION", srcColor: C.blue },
     ],
     commands: [
-      { cmd: "kubectl get deploy -A | grep -E 'checkout|payment|worker'", src: "RUNBOOK", srcColor: C.purple },
-      { cmd: "kubectl logs deploy/payment-service --since=30m | tail -80", src: "LOG", srcColor: C.amber },
-      { cmd: "redis-cli INFO clients | grep connected_clients", src: "RUNBOOK", srcColor: C.purple },
-      { cmd: "kubectl get events --sort-by=.lastTimestamp | tail -40", src: "LOG", srcColor: C.amber },
+      ...commandSuggestions(packet),
     ],
     support_message:
       noteText.length > 20

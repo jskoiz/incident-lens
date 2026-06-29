@@ -2,6 +2,7 @@
 import Image from "next/image";
 import { C, FONT } from "@/lib/theme";
 import { IncidentPacket } from "@/lib/types";
+import { SampleIncidentDefinition, SampleIncidentId } from "@/lib/sampleIncident";
 
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -27,6 +28,9 @@ export function IntakeView({
   incident,
   onIncidentChange,
   onRun,
+  sampleIncidents,
+  selectedSampleId,
+  onSampleSelect,
   onResetSample,
   sampleLoading,
   sampleError,
@@ -34,6 +38,9 @@ export function IntakeView({
   incident: IncidentPacket;
   onIncidentChange: (incident: IncidentPacket) => void;
   onRun: () => void;
+  sampleIncidents: readonly SampleIncidentDefinition[];
+  selectedSampleId: SampleIncidentId;
+  onSampleSelect: (sampleId: SampleIncidentId) => void;
   onResetSample: () => void;
   sampleLoading: boolean;
   sampleError: string | null;
@@ -134,6 +141,64 @@ export function IntakeView({
           incident
           <br />#{incident.incident_id}
         </div>
+      </div>
+
+      <div
+        className="il-sample-selector"
+        style={{
+          display: "grid",
+          gridTemplateColumns: "minmax(0, 1fr) auto",
+          alignItems: "center",
+          gap: 16,
+          background: C.panelAlt,
+          border: `1px solid ${C.border2}`,
+          borderRadius: 12,
+          padding: "13px 16px",
+          marginBottom: 22,
+        }}
+      >
+        <div style={{ minWidth: 0 }}>
+          <div
+            style={{
+              fontSize: 10.5,
+              fontWeight: 700,
+              letterSpacing: ".08em",
+              color: C.faint,
+              fontFamily: FONT.mono,
+            }}
+          >
+            BUNDLED INCIDENT PACKET
+          </div>
+          <div className="il-wrap-anywhere" style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>
+            {sampleIncidents.find((sample) => sample.id === selectedSampleId)?.summary ?? "Select a sample incident."}
+          </div>
+        </div>
+        <select
+          aria-label="Select bundled incident packet"
+          value={selectedSampleId}
+          disabled={sampleLoading}
+          onChange={(event) => onSampleSelect(event.target.value as SampleIncidentId)}
+          style={{
+            minWidth: 260,
+            maxWidth: "100%",
+            background: C.bg,
+            border: `1px solid ${C.border2}`,
+            borderRadius: 8,
+            color: C.text2,
+            cursor: sampleLoading ? "wait" : "pointer",
+            fontFamily: FONT.mono,
+            fontSize: 11,
+            fontWeight: 600,
+            padding: "9px 10px",
+            outline: "none",
+          }}
+        >
+          {sampleIncidents.map((sample) => (
+            <option key={sample.id} value={sample.id}>
+              {sample.label}
+            </option>
+          ))}
+        </select>
       </div>
 
       <SectionLabel>ATTACHED EVIDENCE</SectionLabel>

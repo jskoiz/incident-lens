@@ -20,7 +20,7 @@ base64 `image_url` and extracts only visible metrics.
 
 ```bash
 npm install
-npm run gen:sample   # builds public/sample/dashboard.png (the Vision input)
+npm run gen:sample   # builds the bundled dashboard images for Vision input
 cp .env.example .env # add your CEREBRAS_API_KEY
 npm run dev          # http://localhost:3009
 ```
@@ -30,9 +30,10 @@ Open the app, press **Run incident analysis**, and watch the swarm stream. The
 measured per-agent latencies from that run, while the GPU baseline is the only
 simulated side and is labeled that way.
 
-The Intake screen starts with the bundled incident loaded, then lets you replace
-the screenshot, edit the log excerpt, edit the runbook, and edit the support note
-before dispatching the swarm. The request body uses the same canonical
+The Intake screen starts with a bundled incident loaded, lets you switch between
+bundled sample packets, then lets you replace the screenshot, edit the log
+excerpt, edit the runbook, and edit the support note before dispatching the
+swarm. The request body uses the same canonical
 `IncidentPacket` shape for bundled and user-provided evidence; screenshots are
 sent as in-memory `data_url` values and are not written to project files.
 
@@ -56,7 +57,7 @@ sent as in-memory `data_url` values and are not written to project files.
 | Path | Role |
 | --- | --- |
 | `lib/types.ts` | Canonical incident-packet schema + streaming event protocol |
-| `lib/sampleIncident.ts` | Bundled checkout-failure sample incident |
+| `lib/sampleIncident.ts` | Bundled incident registry and packet factories |
 | `lib/agents.ts` | Agent metadata + prompt construction |
 | `lib/cerebras.ts` | Server-only Cerebras provider (OpenAI-compatible streaming) |
 | `lib/commander.ts` | Parses the Commander's JSON into a typed plan |

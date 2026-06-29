@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
 import { AgentId, AnalyzeEvent, CerebrasUsage, IncidentPacket } from "@/lib/types";
-import { createSampleIncident, SAMPLE_DASHBOARD_MIME_TYPE, SAMPLE_DASHBOARD_PATH } from "@/lib/sampleIncident";
+import { DEFAULT_SAMPLE_INCIDENT_ID, getSampleIncidentDefinition } from "@/lib/sampleIncident";
 import { AGENT_META, SPECIALISTS, buildSpecialistPrompt, buildCommanderPrompt } from "@/lib/agents";
 import { ChatMessage, MODEL, StreamStats, hasCredentials, streamChat } from "@/lib/cerebras";
 import { parseCommanderPlan } from "@/lib/commander";
@@ -28,9 +28,10 @@ function extractFinding(text: string, fallback: string): string {
 }
 
 async function loadServerSampleIncident(): Promise<IncidentPacket> {
-  const file = path.join(process.cwd(), "public", SAMPLE_DASHBOARD_PATH.replace(/^\//, ""));
+  const sample = getSampleIncidentDefinition(DEFAULT_SAMPLE_INCIDENT_ID);
+  const file = path.join(process.cwd(), "public", sample.dashboardPath.replace(/^\//, ""));
   const buf = await fs.readFile(file);
-  return createSampleIncident(`data:${SAMPLE_DASHBOARD_MIME_TYPE};base64,${buf.toString("base64")}`);
+  return sample.createPacket(`data:${sample.dashboardMimeType};base64,${buf.toString("base64")}`);
 }
 
 function addUsage(total: CerebrasUsage | undefined, usage?: CerebrasUsage): CerebrasUsage | undefined {
@@ -188,7 +189,7 @@ async function runLive(
     recordStats(stats);
     send({
       type: "commander_done",
-      plan: parseCommanderPlan(stats.text),
+      plan: parseCommanderPlan(stats.text, "—", buildDemoCommanderPlan(packet)),
       latency_ms: stats.latency_ms,
       tokps: stats.tokps,
       tokens: stats.tokens,

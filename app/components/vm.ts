@@ -19,9 +19,11 @@ export interface AgentVM {
   text: string;
   lines: AgentLine[];
   finding?: string;
+  error?: string;
   tokps?: number;
   latencyMs?: number;
   tokens: number;
+  tokensEstimated?: boolean;
   usage?: CerebrasUsage;
   timeInfo?: CerebrasTimeInfo;
   progressPct: number;
@@ -37,9 +39,11 @@ export interface RunVM {
   startedAt: number | null;
   totalMs?: number;
   totalTokens: number;
+  tokensEstimated?: boolean;
   usage?: CerebrasUsage;
   commanderText: string;
   commanderStarted: boolean;
+  commanderDegraded?: boolean;
   plan?: CommanderPlan;
   commanderDoneAt: number | null;
 }

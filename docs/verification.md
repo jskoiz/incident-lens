@@ -35,6 +35,25 @@ The smoke script prints only aggregate event counts, timing, mode, and token tot
 It does not print environment variables, raw model output, request bodies, API keys,
 or `.env` contents.
 
+## Run Capture (reproducible proof artifact)
+
+```bash
+npm run capture
+```
+
+`npm run capture` records one full `/api/analyze` run to `exports/`:
+
+- `exports/run-<mode>.ndjson` — the raw streamed event log.
+- `exports/run-<mode>.summary.json` — mode, model, total runtime, token totals,
+  whether tokens were provider-reported or estimated, and per-agent
+  latency/throughput/usage/`time_info`.
+
+It passes the environment through unchanged, so with `CEREBRAS_API_KEY` set it
+captures a `live` run (real Cerebras telemetry) and without it a `demo` run. The
+script never prints or stores the API key or request bodies. `exports/` is
+git-ignored; attach a `live` summary to a submission manually if you want to share
+measured proof. Use this to produce the latency/token evidence judges can inspect.
+
 ## Live Cerebras Validation
 
 Use the live app for model-access checks:
@@ -47,14 +66,14 @@ Then open `http://localhost:3009`, run the sample incident, and confirm the UI s
 `LIVE INFERENCE`, per-agent latency, token metrics, and a Commander plan. Do not
 paste API keys into shell commands or screenshots.
 
-The repository guide also references the local provisioning probe:
+For a live model-access check, run the app locally and exercise the sample:
 
 ```bash
-node /Users/jk/Documents/Codex/2026-06-27/i-n/outputs/cerebras-provisioning-check.mjs --prompt-key --image --stream
+npm run dev   # open http://localhost:3009, run the sample, confirm LIVE INFERENCE
 ```
 
-Use it only as a local operator check. It prompts for the key and should not be used
-in committed logs or demo recordings.
+The Cerebras key is read from local `.env` server-side only. Never paste it into a
+command, echo it, or include it in committed logs or demo recordings.
 
 ## Browser Smoke
 

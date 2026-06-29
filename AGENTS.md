@@ -355,10 +355,10 @@ Before claiming the project is ready:
 Suggested provisioning check:
 
 ```bash
-node /Users/jk/Documents/Codex/2026-06-27/i-n/outputs/cerebras-provisioning-check.mjs --prompt-key --image --stream
+npm run dev   # open http://localhost:3009, run the sample, confirm LIVE INFERENCE
 ```
 
-Use this only as a local check. Do not copy the API key into commands that may persist in shell history.
+The key is read from local `.env` server-side; never paste it into a command or echo it. Do not copy the API key into commands that may persist in shell history.
 
 ## Git and Project Hygiene
 

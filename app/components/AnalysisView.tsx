@@ -234,6 +234,11 @@ export function AnalysisView({
                   ? `merged Vision · Log · Runbook · Risk → resolved in ${elapsed}s · ${run.totalTokens.toLocaleString()} tokens`
                   : "merging findings from 4 agents…"}
               </div>
+              {run.commanderDegraded && (
+                <div style={{ fontSize: 10, color: C.amber, fontFamily: FONT.mono, marginTop: 3 }}>
+                  ⚠ commander call failed — showing deterministic fallback plan
+                </div>
+              )}
             </div>
             <div className="il-commander-confidence" style={{ textAlign: "right" }}>
               <div style={{ fontSize: 9, color: C.faint, fontFamily: FONT.mono, letterSpacing: ".08em" }}>
@@ -309,13 +314,13 @@ export function AnalysisView({
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 11 }}>
                   <Label color={C.amber}>BLAST RADIUS</Label>
-                  <SrcChip color={C.red}>RISK</SrcChip>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
                   {plan.blast.map((b, i) => (
                     <div key={i} style={{ display: "flex", alignItems: "center", gap: 9 }}>
                       <span style={{ width: 6, height: 6, borderRadius: "50%", background: b.color, flex: "none" }} />
-                      <span style={{ fontSize: 12.5, color: C.text2 }}>{b.text}</span>
+                      <span style={{ flex: 1, fontSize: 12.5, color: C.text2 }}>{b.text}</span>
+                      {b.src && <SrcChip color={b.srcColor || C.amber}>{b.src}</SrcChip>}
                     </div>
                   ))}
                 </div>
@@ -372,13 +377,19 @@ export function AnalysisView({
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 11 }}>
                   <Label color={C.blue}>COMMANDS / CHECKS TO RUN NEXT</Label>
-                  <SrcChip color={C.purple}>RUNBOOK</SrcChip>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
                   {plan.commands.map((c, i) => (
-                    <div key={i} className="il-command-line" style={{ fontFamily: FONT.mono, fontSize: 12, color: C.text2 }}>
-                      <span style={{ color: C.green }}>$ </span>
-                      {c.cmd}
+                    <div
+                      key={i}
+                      className="il-command-line"
+                      style={{ display: "flex", alignItems: "center", gap: 8, fontFamily: FONT.mono, fontSize: 12, color: C.text2 }}
+                    >
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <span style={{ color: C.green }}>$ </span>
+                        {c.cmd}
+                      </span>
+                      {c.src && <SrcChip color={c.srcColor || C.purple}>{c.src}</SrcChip>}
                     </div>
                   ))}
                 </div>
@@ -426,6 +437,17 @@ function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM
   const modeText =
     run.mode === "live" ? "LIVE INFERENCE" : run.mode === "demo" ? "DEMO PLAYBACK" : "WAITING FOR FIRST TOKEN";
   const modeColor = run.mode === "live" ? C.green : run.mode === "demo" ? C.amber : C.faint;
+  // Per-agent throughput qualifier: demo numbers are playback; live numbers are
+  // "est" until the provider returns a usage chunk.
+  const telemetryNote = run.mode === "demo" ? "playback" : run.tokensEstimated ? "est" : "";
+  const proofCaption =
+    run.mode === "live"
+      ? run.tokensEstimated
+        ? "live Cerebras run · latency measured; token counts estimated (no usage in stream)"
+        : "live Cerebras telemetry — measured per agent; no second-provider call"
+      : run.mode === "demo"
+        ? "deterministic demo playback — figures below are simulated, not measured"
+        : "awaiting first token…";
   const runtime = run.done && run.totalMs ? formatMs(run.totalMs) : `${elapsed}s`;
   const totalTokens =
     typeof run.usage?.total_tokens === "number"
@@ -446,9 +468,7 @@ function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM
     >
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 11 }}>
         <Label color={C.green}>RUN PROOF</Label>
-        <span style={{ fontSize: 10.5, color: C.faint, fontFamily: FONT.mono }}>
-          source-backed telemetry shown to judges; no hidden baseline provider call
-        </span>
+        <span style={{ fontSize: 10.5, color: C.faint, fontFamily: FONT.mono }}>{proofCaption}</span>
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(5,minmax(0,1fr))", gap: 8, marginBottom: 10 }}>
@@ -494,7 +514,9 @@ function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM
               </div>
               <div style={{ fontFamily: FONT.mono, fontSize: 10, color: C.text2, lineHeight: 1.55 }}>
                 <div>latency {formatMs(a.latencyMs)}</div>
-                <div>{a.tokps ? `${a.tokps.toLocaleString()} tok/s` : "tok/s pending"}</div>
+                <div>
+                  {a.tokps ? `${a.tokps.toLocaleString()} tok/s${telemetryNote ? ` ${telemetryNote}` : ""}` : "tok/s pending"}
+                </div>
                 <div style={{ color: C.faint, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                   {usage}
                 </div>
@@ -656,7 +678,9 @@ function AgentCard({ a }: { a: AgentVM }) {
         </div>
       )}
       {a.status === "error" && (
-        <div style={{ fontSize: 10.5, color: C.red, fontFamily: FONT.mono }}>agent error — see console</div>
+        <div style={{ fontSize: 10.5, color: C.red, fontFamily: FONT.mono, lineHeight: 1.45, overflowWrap: "anywhere" }}>
+          {a.error ? `error: ${a.error}` : "agent error"}
+        </div>
       )}
     </div>
   );

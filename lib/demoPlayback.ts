@@ -19,10 +19,10 @@ export const DEMO_COMMANDER_PLAN: CommanderPlan = {
     { label: "VISION", color: C.blue },
   ],
   blast: [
-    { text: "Checkout & payments — all regions", color: C.red },
-    { text: "~12,400 active carts impacted", color: C.amber },
-    { text: "~$48k / hr revenue at risk", color: C.amber },
-    { text: "No data loss · no security exposure", color: C.green },
+    { text: "Checkout & payments — all regions", color: C.red, src: "RISK", srcColor: C.red },
+    { text: "~12,400 active carts impacted", color: C.amber, src: "RISK", srcColor: C.red },
+    { text: "~$48k / hr revenue at risk", color: C.amber, src: "RISK", srcColor: C.red },
+    { text: "No data loss · no security exposure", color: C.green, src: "RISK", srcColor: C.red },
   ],
   fix_steps: [
     { n: "1", text: "Roll back deploy abc123", src: "LOG", srcColor: C.amber },
@@ -31,10 +31,10 @@ export const DEMO_COMMANDER_PLAN: CommanderPlan = {
     { n: "4", text: "Notify #support + post status-page update", src: "RISK", srcColor: C.red },
   ],
   commands: [
-    { cmd: "kubectl rollout undo deploy/payment-service" },
-    { cmd: "redis-cli CONFIG SET maxclients 200" },
-    { cmd: "redis-cli INFO clients | grep connected_clients" },
-    { cmd: "kubectl exec queue-worker -- drain --queue payments" },
+    { cmd: "kubectl rollout undo deploy/payment-service", src: "LOG", srcColor: C.amber },
+    { cmd: "redis-cli CONFIG SET maxclients 200", src: "RUNBOOK", srcColor: C.purple },
+    { cmd: "redis-cli INFO clients | grep connected_clients", src: "RUNBOOK", srcColor: C.purple },
+    { cmd: "kubectl exec queue-worker -- drain --queue payments", src: "RUNBOOK", srcColor: C.purple },
   ],
   support_message:
     "We're aware some checkouts are failing and are actively rolling back a recent change. No payment data was lost and you have not been charged for failed attempts. We'll confirm here as soon as checkout is fully restored.",
@@ -132,9 +132,9 @@ export function buildDemoCommanderPlan(packet: IncidentPacket): CommanderPlan {
       { label: "RUNBOOK", color: C.purple },
     ],
     blast: [
-      { text: `${packet.services.length} listed services: ${packet.services.join(", ") || "none"}`, color: C.amber },
-      { text: noteText.slice(0, 120) + (noteText.length > 120 ? "..." : ""), color: C.red },
-      { text: "Image kept in-memory as a data URL for Vision Agent input", color: C.blue },
+      { text: `${packet.services.length} listed services: ${packet.services.join(", ") || "none"}`, color: C.amber, src: "RISK", srcColor: C.red },
+      { text: noteText.slice(0, 120) + (noteText.length > 120 ? "..." : ""), color: C.red, src: "RISK", srcColor: C.red },
+      { text: "Image kept in-memory as a data URL for Vision Agent input", color: C.blue, src: "VISION", srcColor: C.blue },
       { text: "Playback mode is deterministic; live mode performs model analysis", color: C.green },
     ],
     fix_steps: [
@@ -144,10 +144,10 @@ export function buildDemoCommanderPlan(packet: IncidentPacket): CommanderPlan {
       { n: "4", text: "Switch to live Cerebras inference for pixel-level screenshot analysis.", src: "VISION", srcColor: C.blue },
     ],
     commands: [
-      { cmd: "kubectl get deploy -A | grep -E 'checkout|payment|worker'" },
-      { cmd: "kubectl logs deploy/payment-service --since=30m | tail -80" },
-      { cmd: "redis-cli INFO clients | grep connected_clients" },
-      { cmd: "kubectl get events --sort-by=.lastTimestamp | tail -40" },
+      { cmd: "kubectl get deploy -A | grep -E 'checkout|payment|worker'", src: "RUNBOOK", srcColor: C.purple },
+      { cmd: "kubectl logs deploy/payment-service --since=30m | tail -80", src: "LOG", srcColor: C.amber },
+      { cmd: "redis-cli INFO clients | grep connected_clients", src: "RUNBOOK", srcColor: C.purple },
+      { cmd: "kubectl get events --sort-by=.lastTimestamp | tail -40", src: "LOG", srcColor: C.amber },
     ],
     support_message:
       noteText.length > 20

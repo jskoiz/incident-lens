@@ -36,6 +36,8 @@ export interface StreamStats {
   tokens: number;
   latency_ms: number;
   tokps: number;
+  /** true when token count is a text-length estimate, not provider-reported usage. */
+  tokens_estimated: boolean;
   usage?: CerebrasUsage;
   time_info?: CerebrasTimeInfo;
 }
@@ -71,6 +73,9 @@ export async function streamChat(
     body: JSON.stringify({
       model: MODEL,
       stream: true,
+      // Ask the OpenAI-compatible stream for a final usage chunk so token
+      // counts/throughput are provider-reported (measured), not estimated.
+      stream_options: { include_usage: true },
       // Fast demo path per AGENTS.md: keep reasoning low.
       reasoning_effort: "none",
       temperature: 0.2,
@@ -126,8 +131,9 @@ export async function streamChat(
   }
 
   const latency_ms = Date.now() - started;
+  const tokens_estimated = !usageTokens;
   const tokens = usageTokens || Math.max(1, Math.round(text.length / 4));
   const genMs = firstTokenAt ? Math.max(1, Date.now() - firstTokenAt) : latency_ms;
   const tokps = Math.round((tokens / genMs) * 1000);
-  return { text, tokens, latency_ms, tokps, usage, time_info };
+  return { text, tokens, latency_ms, tokps, tokens_estimated, usage, time_info };
 }

@@ -399,10 +399,19 @@ export default function Page() {
     setSelectedSampleId(sampleId);
     try {
       const sample = getSampleIncidentDefinition(sampleId);
-      const res = await fetch(sample.dashboardPath);
-      if (!res.ok) throw new Error(`sample image returned ${res.status}`);
-      const dataUrl = await readBlobAsDataUrl(await res.blob());
-      setIncident(sample.createPacket(dataUrl));
+      const screenshots = await Promise.all(
+        sample.screenshots.map(async (shot) => {
+          const res = await fetch(shot.path);
+          if (!res.ok) throw new Error(`${shot.path} returned ${res.status}`);
+          return {
+            id: shot.id,
+            label: shot.label,
+            mime_type: shot.mime_type,
+            data_url: await readBlobAsDataUrl(await res.blob()),
+          };
+        }),
+      );
+      setIncident(sample.createPacket(screenshots));
     } catch (err) {
       setSampleError(String(err instanceof Error ? err.message : err));
     } finally {

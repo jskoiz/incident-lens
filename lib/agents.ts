@@ -21,7 +21,7 @@ function packetContext(p: IncidentPacket): string {
     .join("\n\n");
   const runbooks = p.runbooks.map((r) => `### RUNBOOK: ${r.label}\n${r.content}`).join("\n\n");
   const notes = p.notes.map((n) => `### NOTE: ${n.label}\n${n.content}`).join("\n\n");
-  const shots = p.screenshots.map((s) => `- ${s.label} (${s.id})`).join("\n");
+  const shots = p.screenshots.map((s) => `- ${s.label} (${s.id}, ${s.mime_type})`).join("\n");
   return [
     `INCIDENT ${p.incident_id} — ${p.title}`,
     `Severity: ${p.severity}  Started: ${p.started_at}`,
@@ -55,9 +55,10 @@ export function buildSpecialistPrompt(agent: AgentId, p: IncidentPacket): AgentP
         multimodal: true,
         system: `${COMMON}
 You are the VISION agent. Inspect attached dashboard / chart / status-page screenshots.
-Extract only visible metrics, timestamps, service names, labels, graph direction and anomalies.
+Compare the attached images. Extract only visible metrics, timestamps, service names, labels, graph direction and anomalies.
+If screenshot ids are listed below, image_url payloads are attached after this text; do not claim no images were provided.
 Do not invent chart values that are not visible. End with one line: "FINDING: <one-sentence takeaway>".`,
-        user: `Analyze the attached dashboard screenshot for this incident.\n\n${ctx}`,
+        user: `Analyze all attached incident images for this incident. Treat the listed screenshot ids as the source refs for the following image_url payloads.\n\n${ctx}`,
       };
     case "log":
       return {

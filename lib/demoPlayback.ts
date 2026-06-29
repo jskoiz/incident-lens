@@ -67,6 +67,14 @@ function firstSignalLine(lines: string[]): string {
   return lines.find((line) => /ERROR|WARN|timeout|exhaust|fail|5xx|503/i.test(line)) ?? lines[0] ?? "No log line supplied.";
 }
 
+function allLines(entries: { content: string }[]): string[] {
+  return entries.flatMap((entry) => nonEmptyLines(entry.content));
+}
+
+function joinedNotes(packet: IncidentPacket): string {
+  return packet.notes.map((note) => `${note.label}: ${note.content.trim()}`).filter(Boolean).join(" ");
+}
+
 function utcTime(iso: string): string {
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return iso;
@@ -133,30 +141,27 @@ function commandSuggestions(packet: IncidentPacket): CommanderPlan["commands"] {
 export function buildDemoAgentOutput(
   packet: IncidentPacket,
 ): Record<Exclude<AgentId, "commander">, { text: string; finding: string }> {
-  const screenshot = packet.screenshots[0];
-  const log = packet.logs[0];
-  const runbook = packet.runbooks[0];
-  const note = packet.notes[0];
-  const logLines = log ? nonEmptyLines(log.content) : [];
-  const runbookLines = runbook ? nonEmptyLines(runbook.content) : [];
-  const noteText = note?.content.trim() || "No support/customer note supplied.";
+  const logLines = allLines(packet.logs);
+  const runbookLines = allLines(packet.runbooks);
+  const noteText = joinedNotes(packet) || "No support/customer note supplied.";
   const signal = firstSignalLine(logLines);
   const runbookSignal = runbookLines.find((line) => /roll back|rollback|raise|drain|notify|check/i.test(line)) ?? runbookLines[0] ?? "No runbook step supplied.";
   const started = utcTime(packet.started_at);
   const services = packet.services.join(", ") || "service list unavailable";
+  const imageLabels = packet.screenshots.map((shot) => `${shot.label} (${shot.id})`).join(", ") || "no screenshots";
 
   return {
     vision: {
       text:
-        `Read ${screenshot?.label ?? "attached screenshot"}.\n` +
-        `› image payload received as ${screenshot?.mime_type ?? "data URL"} for ${packet.title}.\n` +
-        `✓ preserving screenshot id ${screenshot?.id ?? "none"} for source attribution.\n` +
-        "! demo playback cannot inspect pixels live; live Cerebras mode will analyze the image.\n",
-      finding: `Screenshot evidence attached for ${packet.title}.`,
+        `Read ${packet.screenshots.length} attached image(s): ${imageLabels}.\n` +
+        `› image payloads received for ${packet.title}.\n` +
+        "✓ preserving screenshot ids for source attribution.\n" +
+        "! demo playback cannot inspect pixels live; live Cerebras mode will analyze every image.\n",
+      finding: `${packet.screenshots.length} image(s) attached for ${packet.title}.`,
     },
     log: {
       text:
-        `Tailing ${log?.label ?? "log evidence"} (${logLines.length} lines).\n` +
+        `Tailing ${packet.logs.length} log stream(s) (${logLines.length} lines).\n` +
         `! primary signal: ${signal}\n` +
         `› impacted services in packet: ${services}.\n` +
         `✓ edited log text was included in this analysis request.\n`,
@@ -164,7 +169,7 @@ export function buildDemoAgentOutput(
     },
     runbook: {
       text:
-        `Searching ${runbook?.label ?? "runbook evidence"} (${runbookLines.length} lines).\n` +
+        `Searching ${packet.runbooks.length} runbook/change doc(s) (${runbookLines.length} lines).\n` +
         `✓ matched operator guidance: ${runbookSignal}\n` +
         "› grounding mitigation steps only in supplied runbook text.\n",
       finding: `Runbook guidance available: ${runbookSignal}`,
@@ -181,9 +186,9 @@ export function buildDemoAgentOutput(
 }
 
 export function buildDemoCommanderPlan(packet: IncidentPacket): CommanderPlan {
-  const logLines = packet.logs[0] ? nonEmptyLines(packet.logs[0].content) : [];
-  const runbookLines = packet.runbooks[0] ? nonEmptyLines(packet.runbooks[0].content) : [];
-  const noteText = packet.notes[0]?.content.trim() || "No customer/support note supplied.";
+  const logLines = allLines(packet.logs);
+  const runbookLines = allLines(packet.runbooks);
+  const noteText = joinedNotes(packet) || "No customer/support note supplied.";
   const signal = firstSignalLine(logLines);
   const runbookSignal = runbookLines.find((line) => /roll back|rollback|raise|drain|notify|check/i.test(line)) ?? "Review the supplied runbook and run the matching first check.";
   const started = utcTime(packet.started_at);
@@ -202,7 +207,7 @@ export function buildDemoCommanderPlan(packet: IncidentPacket): CommanderPlan {
     ],
     open_questions: [
       {
-        text: "Demo playback cannot inspect screenshot pixels live; switch to live Cerebras mode before treating visual chart values as direct evidence.",
+        text: "Demo playback cannot inspect image pixels live; switch to live Cerebras mode before treating visual chart values as direct evidence.",
         src: "VISION",
         srcColor: C.muted,
       },
@@ -215,14 +220,14 @@ export function buildDemoCommanderPlan(packet: IncidentPacket): CommanderPlan {
     blast: [
       { text: `${packet.services.length} listed services: ${packet.services.join(", ") || "none"}`, color: C.faint, src: "RISK", srcColor: C.muted },
       { text: noteText.slice(0, 120) + (noteText.length > 120 ? "..." : ""), color: C.red, src: "RISK", srcColor: C.muted },
-      { text: "Image kept in-memory as a data URL for Vision Agent input", color: C.faint, src: "VISION", srcColor: C.muted },
+      { text: `${packet.screenshots.length} image(s) kept in-memory as data URLs for Vision Agent input`, color: C.faint, src: "VISION", srcColor: C.muted },
       { text: "Playback mode is deterministic; live mode performs model analysis", color: C.faint },
     ],
     fix_steps: [
       { n: "1", text: runbookSignal, src: "RUNBOOK", srcColor: C.muted},
       { n: "2", text: "Verify the primary log signal against the active deploy and affected service.", src: "LOG", srcColor: C.muted},
       { n: "3", text: "Send a customer/support update using the supplied note context.", src: "RISK", srcColor: C.muted },
-      { n: "4", text: "Switch to live Cerebras inference for pixel-level screenshot analysis.", src: "VISION", srcColor: C.muted },
+      { n: "4", text: "Switch to live Cerebras inference for pixel-level image analysis.", src: "VISION", srcColor: C.muted },
     ],
     commands: [
       ...commandSuggestions(packet),
@@ -233,7 +238,7 @@ export function buildDemoCommanderPlan(packet: IncidentPacket): CommanderPlan {
         : DEMO_COMMANDER_PLAN.support_message,
     postmortem_outline: [
       `Timeline: incident opened ${started}`,
-      `Evidence reviewed: ${packet.screenshots.length} screenshot, ${logLines.length} log lines, ${runbookLines.length} runbook lines`,
+      `Evidence reviewed: ${packet.screenshots.length} images, ${packet.logs.length} log streams, ${logLines.length} log lines, ${packet.runbooks.length} docs, ${runbookLines.length} doc lines`,
       `Primary log signal: ${signal}`,
       `Runbook match: ${runbookSignal}`,
       "Follow-up: replace playback with live Cerebras run for final evidence-backed plan",

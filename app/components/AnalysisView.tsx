@@ -21,15 +21,14 @@ export function AnalysisView({
   onRerun: () => void;
 }) {
   const vision = agents[0];
-  const screenshot = incident.screenshots[0];
-  const visionSeen = vision.status === "running" || vision.status === "done";
+  const screenshots = incident.screenshots;
   const visionCaption =
     vision.status === "done"
       ? vision.finding ||
-        "Read the dashboard screenshot and located the anomaly."
+        "Read the attached incident images and located the anomaly."
       : vision.status === "running"
-        ? "Reading the dashboard — checking latency panels and status tiles."
-        : "Drop a Grafana or status-page screenshot above to start.";
+        ? "Reading the images — checking charts, maps, labels, and status tiles."
+        : "Attach incident images above to start.";
 
   const baselineRunning = run.baseline?.status === "running";
   const baselineComplete = run.baseline?.status === "complete";
@@ -165,27 +164,47 @@ export function AnalysisView({
           marginBottom: 14,
         }}
       >
-        <div className="il-vision-shot" style={{ position: "relative", width: 288, height: 152, flex: "none" }}>
-          {screenshot ? (
-            <Image
-              src={screenshot.data_url}
-              alt={screenshot.label}
-              fill
-              unoptimized
-              sizes="288px"
+        <div className="il-vision-shot" style={{ width: 370, flex: "none", minWidth: 0 }}>
+          {screenshots.length ? (
+            <div
               style={{
-                objectFit: "cover",
-                objectPosition: "top",
-                borderRadius: 0,
-                border: `1px solid ${C.border}`,
-                display: "block",
+                display: "grid",
+                gridTemplateColumns: screenshots.length > 1 ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)",
+                gap: 8,
               }}
-            />
+            >
+              {screenshots.slice(0, 2).map((shot) => (
+                <div key={shot.id} style={{ minWidth: 0 }}>
+                  <div style={{ position: "relative", width: "100%", height: 134, background: C.inset }}>
+                    <Image
+                      src={shot.data_url}
+                      alt={shot.label}
+                      fill
+                      unoptimized
+                      sizes="185px"
+                      style={{
+                        objectFit: "contain",
+                        objectPosition: "center",
+                        borderRadius: 0,
+                        border: `1px solid ${C.border}`,
+                        display: "block",
+                      }}
+                    />
+                  </div>
+                  <div
+                    className="il-wrap-anywhere"
+                    style={{ marginTop: 5, fontSize: 9.5, color: C.faint, fontFamily: FONT.mono, lineHeight: 1.35 }}
+                  >
+                    {shot.id}
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : (
             <div
               style={{
                 width: "100%",
-                height: "100%",
+                height: 134,
                 borderRadius: 0,
                 border: `1px dashed ${C.border2}`,
                 display: "grid",
@@ -196,39 +215,6 @@ export function AnalysisView({
               }}
             >
               no image attached
-            </div>
-          )}
-          {visionSeen && (
-            <div
-              className="il-fade"
-              style={{
-                position: "absolute",
-                top: "22%",
-                left: "45%",
-                width: "44%",
-                height: "54%",
-                border: `1.5px solid ${C.accent}`,
-                borderRadius: 0,
-                pointerEvents: "none",
-              }}
-            >
-              <span
-                style={{
-                  position: "absolute",
-                  top: -20,
-                  left: -1,
-                  background: C.accent,
-                  color: C.bg,
-                  fontFamily: FONT.mono,
-                  fontSize: 9,
-                  fontWeight: 600,
-                  padding: "2px 6px",
-                  borderRadius: 0,
-                  whiteSpace: "nowrap",
-                }}
-              >
-                vision focus
-              </span>
             </div>
           )}
         </div>
@@ -243,11 +229,11 @@ export function AnalysisView({
               marginBottom: 9,
             }}
           >
-            VISION AGENT · MULTIMODAL INPUT
+            VISION AGENT · IMAGE PAYLOADS
           </div>
           <div style={{ fontSize: 13.5, color: C.ink2, lineHeight: 1.55 }}>{visionCaption}</div>
           <div style={{ fontSize: 10.5, color: C.faint, fontFamily: FONT.mono, marginTop: 10 }}>
-            image_url · base64 data URI · gemma-4-31b vision
+            {screenshots.length} image_url payload{screenshots.length === 1 ? "" : "s"} · no generated bounding boxes · gemma-4-31b vision
           </div>
         </div>
       </div>

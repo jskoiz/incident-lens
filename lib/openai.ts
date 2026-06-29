@@ -3,7 +3,7 @@ import type { CerebrasUsage } from "@/lib/types";
 import type { ChatMessage, StreamStats } from "@/lib/cerebras";
 
 const BASE_URL = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
-export const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
+export const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-5.4";
 
 const DEFAULT_TIMEOUT_MS = Number(process.env.OPENAI_STREAM_TIMEOUT_MS || 90_000);
 
@@ -56,7 +56,7 @@ export async function streamOpenAIChat(
     stream: true,
     stream_options: { include_usage: true },
     temperature: 0.2,
-    max_tokens: opts.maxTokens ?? 700,
+    max_completion_tokens: opts.maxTokens ?? 700,
     messages,
   });
   const attemptSignal = makeAttemptSignal(opts.signal, opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);

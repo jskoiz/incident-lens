@@ -3,8 +3,8 @@
 ## Project Description
 
 Incident Lens is a multimodal incident-response swarm powered by `gemma-4-31b`
-on Cerebras. It turns fake but realistic incident packets - dashboard
-screenshots, service logs, runbook snippets, and support notes - into
+on Cerebras. It turns fake but realistic incident packets - dashboard and
+dependency images, service logs, runbook/change docs, and stakeholder notes - into
 evidence-backed action plans with visible specialist-agent work and latency
 metrics. Bundled samples cover checkout payments, API gateway TLS, auth replica
 lag, search indexing, and analytics freshness incidents.
@@ -25,8 +25,8 @@ key, the baseline remains a clearly labeled simulated estimate.
 ### Track 1: Multiverse Agents - Best Multi-Agent + Multimodal Use Case
 
 - Five visible agents collaborate: Vision, Log, Runbook, Risk, and Commander.
-- The Vision agent sends the bundled dashboard screenshot as multimodal
-  `image_url` input to Gemma 4 on Cerebras in live mode.
+- The Vision agent sends every bundled incident image as multimodal `image_url`
+  input to Gemma 4 on Cerebras in live mode.
 - The Log, Runbook, and Risk agents analyze different evidence types in
   parallel, then Commander synthesizes a final plan.
 - The interface shows agent statuses, streamed deltas, findings, evidence chips,
@@ -40,7 +40,7 @@ key, the baseline remains a clearly labeled simulated estimate.
   radius, immediate actions, commands/checks, customer message, and postmortem
   outline.
 - Source attribution is preserved so responders can see whether a conclusion
-  came from the screenshot, logs, runbook, or risk analysis.
+  came from the images, logs, runbooks/change docs, notes, or risk analysis.
 - Commander output keeps evidence references visible through the final plan, so
   claims can be traced back to specific packet items and specialist agents.
 - Secret handling is local-only: Cerebras credentials are read server-side from
@@ -50,7 +50,8 @@ key, the baseline remains a clearly labeled simulated estimate.
 
 1. Open the app at `http://localhost:3009`.
 2. Show the Intake tab with incident `INC-4471`: checkout failures across all
-   regions, dashboard screenshot, payment-service logs, and RB-204 runbook.
+   regions, two Vision images, payment/Redis logs, RB-204, deploy notes, and
+   stakeholder anecdotes.
 3. Click `Run live triage`.
 4. Show the Live Analysis tab as specialist agents stream in parallel.
 5. Call out the live/demo badge:
@@ -66,9 +67,9 @@ key, the baseline remains a clearly labeled simulated estimate.
 
 | Time | Visual | Voiceover / Caption |
 | --- | --- | --- |
-| 0-5s | Intake tab, incident banner, dashboard, logs, runbook | "Incident Lens starts with the evidence responders already have: a checkout outage, dashboard screenshot, logs, runbook, and support notes." |
+| 0-5s | Intake tab, incident banner, images, logs, docs | "Incident Lens starts with the evidence responders already have: a checkout outage, dashboard and dependency images, logs, runbooks, and stakeholder notes." |
 | 5-12s | Click `Run live triage`; Live Analysis opens | "One click dispatches a multimodal incident swarm running Gemma 4 on Cerebras." |
-| 12-24s | Vision, Log, Runbook, and Risk cards stream in parallel | "Each agent owns a slice of the evidence: Vision reads the chart, Log parses failures, Runbook maps procedures, and Risk estimates customer impact." |
+| 12-24s | Vision, Log, Runbook, and Risk cards stream in parallel | "Each agent owns a slice of the evidence: Vision compares the images, Log parses multiple streams, Runbook maps procedures, and Risk estimates customer impact." |
 | 24-34s | Live/demo badge and token/latency metrics | "In live mode, the model output streams from Cerebras with measured latency and provider telemetry when available. Estimated token counts are labeled." |
 | 34-48s | Commander plan reveals root cause, blast radius, fixes, commands, support message | "Commander merges the findings into an action plan: likely Redis pool exhaustion after deploy, rollback steps, checks to run, and customer-facing language." |
 | 48-56s | Telemetry tab | "The Cerebras timeline is drawn from measured provider events. With OpenAI configured, the comparison provider is live and measured too; otherwise it is simulated and labeled." |
@@ -103,14 +104,14 @@ Open `http://localhost:3009` and click `Run live triage`.
 
 ## Verification Checklist
 
-- `npm run gen:sample` creates the bundled dashboard PNGs under `public/sample/`.
+- `npm run gen:sample` creates the bundled dashboard and secondary-evidence PNGs under `public/sample/`.
 - `npm run verify` passes (`lint`, `typecheck`, `build`, and fallback API smoke).
 - `npm run capture` writes `exports/run-<mode>.ndjson` and
   `exports/run-<mode>.summary.json` without printing secrets.
 - `npm run build` succeeds before final submission or recording.
 - Live mode has a configured `CEREBRAS_API_KEY` and shows `LIVE INFERENCE`.
 - Demo fallback shows `DEMO PLAYBACK` if live inference is unavailable.
-- Vision agent uses the dashboard screenshot as image input in live mode.
+- Vision agent uses all bundled incident images as image input in live mode.
 - Specialist agents stream visibly before the Commander final plan.
 - Commander output includes root cause, evidence, mitigation, checks, support
   message, and postmortem outline.
@@ -142,14 +143,15 @@ Open `http://localhost:3009` and click `Run live triage`.
 ### One-Line Description
 
 Incident Lens is a multimodal incident-response swarm powered by Gemma 4 on
-Cerebras that turns screenshots, logs, runbooks, and support notes into an
+Cerebras that turns incident images, logs, runbooks, and stakeholder notes into an
 evidence-backed action plan in seconds.
 
 ### Discord Post - Track 1
 
 Incident Lens is my Track 1 submission: a multimodal incident-response swarm
 using `gemma-4-31b` on Cerebras. The demo loads a fake checkout outage packet
-with a dashboard screenshot, logs, runbook snippet, and support notes. Vision,
+with dashboard/dependency images, logs, runbook excerpts, deploy notes, and
+support anecdotes. Vision,
 Log, Runbook, and Risk agents analyze the evidence in parallel, then Commander
 streams a concise incident plan with source attribution, root cause, mitigation
 steps, checks to run, and customer messaging. Live mode uses Cerebras inference;

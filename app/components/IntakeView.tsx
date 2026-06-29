@@ -18,6 +18,14 @@ function countLines(value: string): number {
   return value.split("\n").filter((line) => line.trim()).length;
 }
 
+function totalLines(entries: { content: string }[]): number {
+  return entries.reduce((sum, entry) => sum + countLines(entry.content), 0);
+}
+
+function evidenceKey(kind: "log" | "runbook" | "note", id: string, index: number): string {
+  return `${kind}:${id || index}`;
+}
+
 function formatBytesFromDataUrl(value: string): string {
   const base64 = value.split(",")[1] ?? "";
   const bytes = Math.max(0, Math.round((base64.length * 3) / 4));
@@ -48,36 +56,39 @@ export function IntakeView({
 }) {
   const started = new Date(incident.started_at);
   const hhmm = `${String(started.getUTCHours()).padStart(2, "0")}:${String(started.getUTCMinutes()).padStart(2, "0")}`;
-  const screenshot = incident.screenshots[0];
-  const log = incident.logs[0];
-  const runbook = incident.runbooks[0];
-  const note = incident.notes[0];
-  const logLines = log ? countLines(log.content) : 0;
-  const runbookLines = runbook ? countLines(runbook.content) : 0;
-  const noteChars = note ? note.content.length : 0;
+  const screenshots = incident.screenshots;
+  const screenshot = screenshots[0];
+  const logs = incident.logs;
+  const runbooks = incident.runbooks;
+  const notes = incident.notes;
+  const logLines = totalLines(logs);
+  const runbookLines = totalLines(runbooks);
+  const noteChars = notes.reduce((sum, note) => sum + note.content.length, 0);
 
   // Evidence is read-only styled by default; each card can flip to an editable
   // textarea so the packet stays tweakable before a run.
-  const [editing, setEditing] = useState<{ log: boolean; runbook: boolean; note: boolean }>({
-    log: false,
-    runbook: false,
-    note: false,
-  });
-  const toggleEdit = (key: "log" | "runbook" | "note") => setEditing((prev) => ({ ...prev, [key]: !prev[key] }));
+  const [editing, setEditing] = useState<Record<string, boolean>>({});
+  const toggleEdit = (key: string) => setEditing((prev) => ({ ...prev, [key]: !prev[key] }));
 
-  const updateLog = (content: string) => {
-    const current = log ?? { id: "primary-log", label: "Log evidence", content: "" };
-    onIncidentChange({ ...incident, logs: [{ ...current, content }] });
+  const updateLog = (index: number, content: string) => {
+    onIncidentChange({
+      ...incident,
+      logs: logs.map((entry, i) => (i === index ? { ...entry, content } : entry)),
+    });
   };
 
-  const updateRunbook = (content: string) => {
-    const current = runbook ?? { id: "primary-runbook", label: "Runbook evidence", content: "" };
-    onIncidentChange({ ...incident, runbooks: [{ ...current, content }] });
+  const updateRunbook = (index: number, content: string) => {
+    onIncidentChange({
+      ...incident,
+      runbooks: runbooks.map((entry, i) => (i === index ? { ...entry, content } : entry)),
+    });
   };
 
-  const updateNote = (content: string) => {
-    const current = note ?? { id: "support-notes", label: "Support report", content: "" };
-    onIncidentChange({ ...incident, notes: [{ ...current, content }] });
+  const updateNote = (index: number, content: string) => {
+    onIncidentChange({
+      ...incident,
+      notes: notes.map((entry, i) => (i === index ? { ...entry, content } : entry)),
+    });
   };
 
   const updateImage = async (file: File | undefined) => {
@@ -92,11 +103,17 @@ export function IntakeView({
           mime_type: file.type || screenshot?.mime_type || "image/png",
           data_url: dataUrl,
         },
+        ...screenshots.slice(1),
       ],
     });
   };
 
-  const canRun = Boolean(screenshot?.data_url && log?.content.trim() && runbook?.content.trim() && note?.content.trim());
+  const canRun = Boolean(
+    screenshots.some((entry) => entry.data_url) &&
+      logs.some((entry) => entry.content.trim()) &&
+      runbooks.some((entry) => entry.content.trim()) &&
+      notes.some((entry) => entry.content.trim()),
+  );
   const summary = sampleIncidents.find((sample) => sample.id === selectedSampleId)?.summary ?? "Pick a bundled incident above.";
 
   return (
@@ -231,29 +248,38 @@ export function IntakeView({
       <SectionLabel>EVIDENCE</SectionLabel>
 
       <div className="il-intake-grid">
-        {/* dashboard screenshot */}
-        <Card>
+        {/* incident images */}
+        <Card style={{ gridColumn: "1 / -1" }}>
           <Row>
-            <CardTitle>Dashboard</CardTitle>
-            <Tag>{screenshot?.mime_type ?? "image"}</Tag>
+            <CardTitle>Images for Vision</CardTitle>
+            <Tag>{screenshots.length} images</Tag>
           </Row>
-          {screenshot ? (
-            <div style={{ position: "relative", width: "100%", height: 168 }}>
-              <Image
-                src={screenshot.data_url}
-                alt={screenshot.label}
-                fill
-                priority
-                unoptimized
-                sizes="(max-width: 768px) 100vw, 520px"
-                style={{
-                  objectFit: "cover",
-                  objectPosition: "top",
-                  display: "block",
-                  borderRadius: 0,
-                  border: `1px solid ${C.border}`,
-                }}
-              />
+          {screenshots.length ? (
+            <div className="il-image-gallery" style={{ display: "grid", gap: 11 }}>
+              {screenshots.map((shot, index) => (
+                <div key={shot.id} style={{ minWidth: 0 }}>
+                  <div style={{ position: "relative", width: "100%", height: 270, background: C.inset }}>
+                    <Image
+                      src={shot.data_url}
+                      alt={shot.label}
+                      fill
+                      priority={index === 0}
+                      unoptimized
+                      sizes="(max-width: 768px) 100vw, 520px"
+                      style={{
+                        objectFit: "contain",
+                        objectPosition: "center",
+                        display: "block",
+                        borderRadius: 0,
+                        border: `1px solid ${C.border}`,
+                      }}
+                    />
+                  </div>
+                  <div className="il-wrap-anywhere" style={{ color: C.faint, fontSize: 10.5, fontFamily: FONT.mono, marginTop: 5 }}>
+                    {shot.label} · {shot.id} · {formatBytesFromDataUrl(shot.data_url)}
+                  </div>
+                </div>
+              ))}
             </div>
           ) : (
             <div
@@ -273,7 +299,7 @@ export function IntakeView({
           )}
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <label className="il-btn-ghost" style={ghostButtonStyle}>
-              Upload image
+              Replace primary image
               <input
                 aria-label="Upload incident screenshot"
                 type="file"
@@ -283,7 +309,7 @@ export function IntakeView({
               />
             </label>
             <span style={{ color: C.faint, fontSize: 10.5, fontFamily: FONT.mono }}>
-              {screenshot ? `${screenshot.label} · ${formatBytesFromDataUrl(screenshot.data_url)} data URL` : "required"}
+              {screenshot ? "custom image keeps the remaining bundled images" : "required"}
             </span>
           </div>
         </Card>
@@ -292,10 +318,10 @@ export function IntakeView({
         <Card>
           <CardTitle>Evidence queued for analysis</CardTitle>
           <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
-            <SummaryRow label="dashboard image" count={screenshot ? "1" : "0"} />
-            <SummaryRow label="log lines" count={String(logLines)} />
-            <SummaryRow label="runbook lines" count={String(runbookLines)} />
-            <SummaryRow label="support note chars" count={String(noteChars)} />
+            <SummaryRow label="images" count={String(screenshots.length)} />
+            <SummaryRow label="log streams / lines" count={`${logs.length} / ${logLines}`} />
+            <SummaryRow label="docs / lines" count={`${runbooks.length} / ${runbookLines}`} />
+            <SummaryRow label="notes / chars" count={`${notes.length} / ${noteChars}`} />
           </div>
           <button
             onClick={onResetSample}
@@ -308,42 +334,57 @@ export function IntakeView({
           {sampleError && <div style={{ color: C.red, fontSize: 10.5, fontFamily: FONT.mono }}>{sampleError}</div>}
         </Card>
 
-        {/* logs */}
-        <EvidenceCard
-          title={log?.label ?? "Log evidence"}
-          tag={<Tag>{logLines} lines</Tag>}
-          value={log?.content ?? ""}
-          onChange={updateLog}
-          ariaLabel="Log evidence"
-          variant="log"
-          editing={editing.log}
-          onToggleEdit={() => toggleEdit("log")}
-        />
+        {logs.map((entry, index) => {
+          const key = evidenceKey("log", entry.id, index);
+          return (
+            <EvidenceCard
+              key={key}
+              title={entry.label}
+              tag={<Tag>{countLines(entry.content)} lines</Tag>}
+              value={entry.content}
+              onChange={(value) => updateLog(index, value)}
+              ariaLabel={`${entry.label} log evidence`}
+              variant="log"
+              editing={Boolean(editing[key])}
+              onToggleEdit={() => toggleEdit(key)}
+            />
+          );
+        })}
 
-        {/* runbook */}
-        <EvidenceCard
-          title={runbook?.label ?? "Runbook snippet"}
-          tag={<Tag>{runbookLines} lines</Tag>}
-          value={runbook?.content ?? ""}
-          onChange={updateRunbook}
-          ariaLabel="Runbook evidence"
-          variant="mono"
-          editing={editing.runbook}
-          onToggleEdit={() => toggleEdit("runbook")}
-        />
+        {runbooks.map((entry, index) => {
+          const key = evidenceKey("runbook", entry.id, index);
+          return (
+            <EvidenceCard
+              key={key}
+              title={entry.label}
+              tag={<Tag>{countLines(entry.content)} lines</Tag>}
+              value={entry.content}
+              onChange={(value) => updateRunbook(index, value)}
+              ariaLabel={`${entry.label} runbook evidence`}
+              variant="mono"
+              editing={Boolean(editing[key])}
+              onToggleEdit={() => toggleEdit(key)}
+            />
+          );
+        })}
 
-        {/* support note — spans full width so it doesn't leave a dead cell beside it */}
-        <EvidenceCard
-          title={note?.label ?? "Support report"}
-          tag={<Tag>customer impact</Tag>}
-          value={note?.content ?? ""}
-          onChange={updateNote}
-          ariaLabel="Support note evidence"
-          variant="sans"
-          editing={editing.note}
-          onToggleEdit={() => toggleEdit("note")}
-          wide
-        />
+        {notes.map((entry, index) => {
+          const key = evidenceKey("note", entry.id, index);
+          return (
+            <EvidenceCard
+              key={key}
+              title={entry.label}
+              tag={<Tag>{index === 0 ? "customer impact" : "anecdote"}</Tag>}
+              value={entry.content}
+              onChange={(value) => updateNote(index, value)}
+              ariaLabel={`${entry.label} note evidence`}
+              variant="sans"
+              editing={Boolean(editing[key])}
+              onToggleEdit={() => toggleEdit(key)}
+              wide
+            />
+          );
+        })}
       </div>
 
       {/* CTA */}

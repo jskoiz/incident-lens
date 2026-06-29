@@ -5,7 +5,14 @@ import { DEFAULT_SAMPLE_INCIDENT_ID, getSampleIncidentDefinition } from "../lib/
 
 const generatedAt = "2026-06-29T08:00:00.000Z";
 const sample = getSampleIncidentDefinition(DEFAULT_SAMPLE_INCIDENT_ID);
-const incident = sample.createPacket("data:image/png;base64,example");
+const incident = sample.createPacket(
+  sample.screenshots.map((shot) => ({
+    id: shot.id,
+    label: shot.label,
+    mime_type: shot.mime_type,
+    data_url: "data:image/png;base64,example",
+  })),
+);
 const plan = buildDemoCommanderPlan(incident);
 
 const demoMarkdown = exportPlanMarkdown({
@@ -34,16 +41,20 @@ assert.match(demoMarkdown, /## Customer \/ Support Message/);
 assert.match(demoMarkdown, /## Postmortem Outline/);
 assert.match(demoMarkdown, /## Source Attribution/);
 assert.match(demoMarkdown, /Run mode: DEMO PLAYBACK/);
-assert.match(demoMarkdown, /Demo playback cannot inspect screenshot pixels live/);
+assert.match(demoMarkdown, /Demo playback cannot inspect image pixels live/);
 assert.match(demoMarkdown, /Model: gemma-4-31b/);
 assert.match(demoMarkdown, /Total latency: 2\.4s/);
 assert.match(demoMarkdown, /Tokens: 1,234 estimated/);
 assert.match(demoMarkdown, /API usage: prompt 100, completion 200, total 300/);
 assert.match(demoMarkdown, /GPU baseline simulated \(not a live second-provider measurement\)/);
 assert.match(demoMarkdown, /\[latency-dashboard\] Checkout latency dashboard \(image\/png\)/);
+assert.match(demoMarkdown, /\[checkout-dependency-map\] Checkout dependency and queue map \(image\/png\)/);
 assert.match(demoMarkdown, /\[payment-errors\] payment-service/);
+assert.match(demoMarkdown, /\[redis-and-k8s-events\] redis-primary \+ kubernetes events/);
 assert.match(demoMarkdown, /\[checkout-runbook\] RB-204 - Checkout latency escalation/);
+assert.match(demoMarkdown, /\[payment-deploy-notes\] DEP-771 - payment-service deploy notes/);
 assert.match(demoMarkdown, /\[support-notes\] Support report/);
+assert.match(demoMarkdown, /\[incident-bridge-notes\] Incident bridge anecdotes/);
 assert.doesNotMatch(demoMarkdown, /data:image\/png;base64/);
 
 const liveMarkdown = exportPlanMarkdown({

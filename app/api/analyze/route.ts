@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
-import { AgentId, AnalyzeEvent, CerebrasUsage, IncidentPacket } from "@/lib/types";
+import { AgentId, AnalyzeEvent, CerebrasUsage, IncidentPacket, Screenshot } from "@/lib/types";
 import { DEFAULT_SAMPLE_INCIDENT_ID, getSampleIncidentDefinition } from "@/lib/sampleIncident";
 import { AGENT_META, SPECIALISTS, buildSpecialistPrompt, buildCommanderPrompt } from "@/lib/agents";
 import { ChatMessage, MODEL, StreamStats, hasCredentials, streamChat } from "@/lib/cerebras";
@@ -33,9 +33,19 @@ function extractFinding(text: string, fallback: string): string {
 
 async function loadServerSampleIncident(): Promise<IncidentPacket> {
   const sample = getSampleIncidentDefinition(DEFAULT_SAMPLE_INCIDENT_ID);
-  const file = path.join(process.cwd(), "public", sample.dashboardPath.replace(/^\//, ""));
-  const buf = await fs.readFile(file);
-  return sample.createPacket(`data:${sample.dashboardMimeType};base64,${buf.toString("base64")}`);
+  const screenshots: Screenshot[] = await Promise.all(
+    sample.screenshots.map(async (shot) => {
+      const file = path.join(process.cwd(), "public", shot.path.replace(/^\//, ""));
+      const buf = await fs.readFile(file);
+      return {
+        id: shot.id,
+        label: shot.label,
+        mime_type: shot.mime_type,
+        data_url: `data:${shot.mime_type};base64,${buf.toString("base64")}`,
+      };
+    }),
+  );
+  return sample.createPacket(screenshots);
 }
 
 function addUsage(total: CerebrasUsage | undefined, usage?: CerebrasUsage): CerebrasUsage | undefined {
@@ -50,12 +60,13 @@ function addUsage(total: CerebrasUsage | undefined, usage?: CerebrasUsage): Cere
 
 function buildSpecialistMessages(agent: AgentId, packet: IncidentPacket): ChatMessage[] {
   const p = buildSpecialistPrompt(agent, packet);
-  const shot = packet.screenshots[0];
   const userContent: ChatMessage["content"] =
-    p.multimodal && shot?.data_url
+    p.multimodal && packet.screenshots.some((shot) => shot.data_url)
       ? [
           { type: "text", text: p.user },
-          { type: "image_url", image_url: { url: shot.data_url } },
+          ...packet.screenshots
+            .filter((shot) => shot.data_url)
+            .map((shot) => ({ type: "image_url" as const, image_url: { url: shot.data_url } })),
         ]
       : p.user;
   return [

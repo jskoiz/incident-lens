@@ -1,7 +1,7 @@
 # Incident Lens
 
 Multimodal incident-response swarm powered by **gemma-4-31b on Cerebras**. Drop in
-incident evidence — dashboard screenshots, logs, runbooks, support notes — and a
+incident evidence — dashboards, dependency images, logs, runbooks, and notes — and a
 team of specialist agents produces an evidence-backed action plan in seconds.
 
 Implements the `Incident Lens.dc.html` design (Intake / Live Analysis / Telemetry).
@@ -13,14 +13,14 @@ reports into a final action plan with confidence, triage, root cause, blast radi
 fix steps, commands, a customer status message and a postmortem outline. Every
 conclusion carries source attribution (which agent / evidence supports it).
 
-The Vision agent is **multimodal**: it receives the dashboard screenshot as a
-base64 `image_url` and extracts only visible metrics.
+The Vision agent is **multimodal**: it receives every bundled incident image as
+base64 `image_url` inputs and extracts only visible metrics.
 
 ## Run
 
 ```bash
 npm install
-npm run gen:sample   # builds the bundled dashboard images for Vision input
+npm run gen:sample   # builds the bundled dashboard/map images for Vision input
 cp .env.example .env # add your CEREBRAS_API_KEY
 npm run dev          # http://localhost:3009
 ```
@@ -32,13 +32,14 @@ live measured calls when `OPENAI_API_KEY` is configured. If no OpenAI key is
 available, the baseline remains a clearly labeled simulated estimate.
 
 The Intake screen starts with a bundled incident loaded, lets you switch between
-bundled sample packets, then lets you replace the screenshot, edit the log
-excerpt, edit the runbook, and edit the support note before dispatching the
-swarm. The request body uses the same canonical
+bundled sample packets, then lets you replace the primary image, inspect the
+secondary images, and edit each log stream, runbook/change doc, and note before
+dispatching the swarm. The request body uses the same canonical
 `IncidentPacket` shape for bundled and user-provided evidence; screenshots are
 sent as in-memory `data_url` values and are not written to project files.
 
-Bundled incident packets:
+Bundled incident packets now include two generated images, two log streams, two
+procedure/change docs, and two stakeholder notes each:
 
 - Checkout payments outage: Redis pool saturation after a deploy.
 - API gateway TLS expiry: expired gateway certificate breaks public API handshakes.

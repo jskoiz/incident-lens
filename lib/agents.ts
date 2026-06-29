@@ -101,6 +101,7 @@ export function buildCommanderPrompt(
     system: `You are the COMMANDER agent in Incident Lens. Synthesize the specialist reports into ONE final action plan.
 Resolve conflicts; do not let a confident agent override direct contradictory evidence without flagging it.
 Preserve source attribution: every conclusion references which agent(s)/evidence support it.
+Flag contradictory evidence, uncertainty, and missing checks in open_questions. Use [] only when no disagreements or open questions remain.
 Return STRICT JSON only (no markdown fences, no prose) matching this TypeScript type:
 {
   "confidence": string,                // e.g. "92%"
@@ -108,6 +109,7 @@ Return STRICT JSON only (no markdown fences, no prose) matching this TypeScript 
   "triage_sources": string[],          // subset of ["VISION","LOG","RUNBOOK","RISK"]
   "root_cause": string,                // most likely root cause, evidence-backed
   "root_sources": string[],
+  "open_questions": { "text": string, "src": "VISION"|"LOG"|"RUNBOOK"|"RISK" }[], // contradictions, uncertainty, missing checks
   "blast": { "text": string, "tone": "bad"|"warn"|"ok", "src": "VISION"|"LOG"|"RUNBOOK"|"RISK" }[],
   "fix_steps": { "text": string, "src": "VISION"|"LOG"|"RUNBOOK"|"RISK" }[],
   "commands": { "cmd": string, "src": "VISION"|"LOG"|"RUNBOOK"|"RISK" }[], // checks to run next + which evidence motivates each

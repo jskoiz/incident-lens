@@ -1,4 +1,4 @@
-import { CommanderPlan, EvidenceRef } from "./types";
+import { CommanderPlan, EvidenceRef, OpenQuestion } from "./types";
 import { C } from "./theme";
 import { DEMO_COMMANDER_PLAN } from "./demoPlayback";
 
@@ -23,8 +23,27 @@ function refs(labels: unknown): EvidenceRef[] {
     .map((label) => ({ label, color: SRC_COLOR[label] }));
 }
 
+function sourceFields(value: unknown): { src: string; srcColor: string } | Record<string, never> {
+  const src = String(value ?? "").toUpperCase();
+  return SRC_COLOR[src] ? { src, srcColor: SRC_COLOR[src] } : {};
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function parseOpenQuestions(value: unknown): OpenQuestion[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((entry) => {
+      const q = isRecord(entry) ? entry : {};
+      const text = typeof q.text === "string" ? q.text.trim() : "";
+      return {
+        text,
+        ...sourceFields(q.src),
+      };
+    })
+    .filter((q) => q.text);
 }
 
 /** Best-effort parse of the Commander's JSON output into a typed plan.
@@ -54,6 +73,7 @@ export function parseCommanderPlan(raw: string, fallbackConfidence = "—"): Com
     triage_sources: refs(obj.triage_sources),
     root_cause: typeof obj.root_cause === "string" ? obj.root_cause : DEMO_COMMANDER_PLAN.root_cause,
     root_sources: refs(obj.root_sources),
+    open_questions: parseOpenQuestions(obj.open_questions),
     blast: blastRaw.map((entry) => {
       const b = isRecord(entry) ? entry : {};
       const src = String(b.src ?? "").toUpperCase();

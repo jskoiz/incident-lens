@@ -132,12 +132,19 @@ export interface CommandItem {
   srcColor?: string;
 }
 
+export interface OpenQuestion {
+  text: string;
+  src?: string; // VISION | LOG | RUNBOOK | RISK
+  srcColor?: string;
+}
+
 export interface CommanderPlan {
   confidence: string;
   triage: string;
   triage_sources: EvidenceRef[];
   root_cause: string;
   root_sources: EvidenceRef[];
+  open_questions?: OpenQuestion[];
   blast: BlastItem[];
   fix_steps: FixStep[];
   commands: CommandItem[];

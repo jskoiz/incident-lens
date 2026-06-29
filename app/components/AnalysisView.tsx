@@ -33,6 +33,7 @@ export function AnalysisView({
   const runDotColor = run.done ? C.green : run.running ? C.blue : C.faint2;
   const runLabel = run.done ? "Analysis complete" : run.running ? "Swarm analyzing…" : "Idle — press Run";
   const plan = run.plan;
+  const openQuestions = plan?.open_questions ?? [];
 
   return (
     <main className="il-main il-main-analysis">
@@ -301,6 +302,34 @@ export function AnalysisView({
                     <SrcChip key={s.label} color={s.color}>
                       {s.label}
                     </SrcChip>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* disagreements / open questions */}
+            {revealStep >= 3 && openQuestions.length > 0 && (
+              <div
+                className="il-fade"
+                style={{
+                  gridColumn: "1 / -1",
+                  background: "rgba(245,180,84,.06)",
+                  border: "1px solid rgba(245,180,84,.22)",
+                  borderLeft: `3px solid ${C.amber}`,
+                  borderRadius: 9,
+                  padding: "12px 15px",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 9 }}>
+                  <Label color={C.amber}>DISAGREEMENTS / OPEN QUESTIONS</Label>
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+                  {openQuestions.map((q, i) => (
+                    <div key={i} style={{ display: "flex", alignItems: "center", gap: 9 }}>
+                      <span style={{ color: C.amber, fontFamily: FONT.mono, fontSize: 11, flex: "none" }}>?</span>
+                      <span style={{ flex: 1, fontSize: 12.5, color: C.text2, lineHeight: 1.4 }}>{q.text}</span>
+                      {q.src && <SrcChip color={q.srcColor || C.amber}>{q.src}</SrcChip>}
+                    </div>
                   ))}
                 </div>
               </div>

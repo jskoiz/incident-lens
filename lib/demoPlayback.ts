@@ -18,6 +18,18 @@ export const DEMO_COMMANDER_PLAN: CommanderPlan = {
     { label: "LOG", color: C.amber },
     { label: "VISION", color: C.blue },
   ],
+  open_questions: [
+    {
+      text: "Confirm whether deploy abc123 is still active before rollback; logs implicate it, but Commander should verify current rollout state.",
+      src: "LOG",
+      srcColor: C.amber,
+    },
+    {
+      text: "Runbook mitigation raises the Redis pool cap, but live queue depth should be checked before draining retries.",
+      src: "RUNBOOK",
+      srcColor: C.purple,
+    },
+  ],
   blast: [
     { text: "Checkout & payments — all regions", color: C.red, src: "RISK", srcColor: C.red },
     { text: "~12,400 active carts impacted", color: C.amber, src: "RISK", srcColor: C.red },
@@ -130,6 +142,18 @@ export function buildDemoCommanderPlan(packet: IncidentPacket): CommanderPlan {
     root_sources: [
       { label: "LOG", color: C.amber },
       { label: "RUNBOOK", color: C.purple },
+    ],
+    open_questions: [
+      {
+        text: "Demo playback cannot inspect screenshot pixels live; switch to live Cerebras mode before treating visual chart values as direct evidence.",
+        src: "VISION",
+        srcColor: C.blue,
+      },
+      {
+        text: "Confirm the primary log signal and runbook mitigation refer to the same active service revision before executing rollback.",
+        src: "LOG",
+        srcColor: C.amber,
+      },
     ],
     blast: [
       { text: `${packet.services.length} listed services: ${packet.services.join(", ") || "none"}`, color: C.amber, src: "RISK", srcColor: C.red },

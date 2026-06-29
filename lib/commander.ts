@@ -56,9 +56,11 @@ export function parseCommanderPlan(raw: string, fallbackConfidence = "—"): Com
     root_sources: refs(obj.root_sources),
     blast: blastRaw.map((entry) => {
       const b = isRecord(entry) ? entry : {};
+      const src = String(b.src ?? "").toUpperCase();
       return {
         text: String(b.text ?? ""),
         color: TONE_COLOR[String(b.tone)] || C.amber,
+        ...(SRC_COLOR[src] ? { src, srcColor: SRC_COLOR[src] } : {}),
       };
     }).filter((b) => b.text),
     fix_steps: fixRaw.map((entry, i: number) => {
@@ -74,7 +76,11 @@ export function parseCommanderPlan(raw: string, fallbackConfidence = "—"): Com
     commands: cmdRaw.map((entry) => {
       if (typeof entry === "string") return { cmd: entry };
       const c = isRecord(entry) ? entry : {};
-      return { cmd: String(c.cmd ?? "") };
+      const src = String(c.src ?? "").toUpperCase();
+      return {
+        cmd: String(c.cmd ?? ""),
+        ...(SRC_COLOR[src] ? { src, srcColor: SRC_COLOR[src] } : {}),
+      };
     }).filter((c) => c.cmd),
     support_message:
       typeof obj.support_message === "string" ? obj.support_message : DEMO_COMMANDER_PLAN.support_message,

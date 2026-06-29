@@ -24,6 +24,7 @@ interface AgentRec {
   status: AgentStatus;
   text: string;
   finding?: string;
+  error?: string;
   tokps?: number; // measured/reported
   latencyMs?: number;
   tokens: number;
@@ -156,6 +157,7 @@ function deriveAgentVM(id: AgentId, rec: AgentRec, now: number): AgentVM {
     text: rec.text,
     lines: deriveLines(rec.text, rec.status === "done"),
     finding: rec.finding,
+    error: rec.error,
     tokps,
     latencyMs: rec.latencyMs,
     tokens: rec.tokens,
@@ -236,6 +238,7 @@ export default function Page() {
       case "agent_error": {
         const a = agents[e.agent];
         a.status = "error";
+        a.error = e.message;
         break;
       }
       case "commander_delta": {

@@ -314,13 +314,13 @@ export function AnalysisView({
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 11 }}>
                   <Label color={C.amber}>BLAST RADIUS</Label>
-                  <SrcChip color={C.red}>RISK</SrcChip>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
                   {plan.blast.map((b, i) => (
                     <div key={i} style={{ display: "flex", alignItems: "center", gap: 9 }}>
                       <span style={{ width: 6, height: 6, borderRadius: "50%", background: b.color, flex: "none" }} />
-                      <span style={{ fontSize: 12.5, color: C.text2 }}>{b.text}</span>
+                      <span style={{ flex: 1, fontSize: 12.5, color: C.text2 }}>{b.text}</span>
+                      {b.src && <SrcChip color={b.srcColor || C.amber}>{b.src}</SrcChip>}
                     </div>
                   ))}
                 </div>
@@ -377,13 +377,19 @@ export function AnalysisView({
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 11 }}>
                   <Label color={C.blue}>COMMANDS / CHECKS TO RUN NEXT</Label>
-                  <SrcChip color={C.purple}>RUNBOOK</SrcChip>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
                   {plan.commands.map((c, i) => (
-                    <div key={i} className="il-command-line" style={{ fontFamily: FONT.mono, fontSize: 12, color: C.text2 }}>
-                      <span style={{ color: C.green }}>$ </span>
-                      {c.cmd}
+                    <div
+                      key={i}
+                      className="il-command-line"
+                      style={{ display: "flex", alignItems: "center", gap: 8, fontFamily: FONT.mono, fontSize: 12, color: C.text2 }}
+                    >
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <span style={{ color: C.green }}>$ </span>
+                        {c.cmd}
+                      </span>
+                      {c.src && <SrcChip color={c.srcColor || C.purple}>{c.src}</SrcChip>}
                     </div>
                   ))}
                 </div>
@@ -672,7 +678,9 @@ function AgentCard({ a }: { a: AgentVM }) {
         </div>
       )}
       {a.status === "error" && (
-        <div style={{ fontSize: 10.5, color: C.red, fontFamily: FONT.mono }}>agent error — see console</div>
+        <div style={{ fontSize: 10.5, color: C.red, fontFamily: FONT.mono, lineHeight: 1.45, overflowWrap: "anywhere" }}>
+          {a.error ? `error: ${a.error}` : "agent error"}
+        </div>
       )}
     </div>
   );

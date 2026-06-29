@@ -19,6 +19,7 @@ export interface AgentVM {
   text: string;
   lines: AgentLine[];
   finding?: string;
+  error?: string;
   tokps?: number;
   latencyMs?: number;
   tokens: number;

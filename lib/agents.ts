@@ -108,9 +108,9 @@ Return STRICT JSON only (no markdown fences, no prose) matching this TypeScript 
   "triage_sources": string[],          // subset of ["VISION","LOG","RUNBOOK","RISK"]
   "root_cause": string,                // most likely root cause, evidence-backed
   "root_sources": string[],
-  "blast": { "text": string, "tone": "bad"|"warn"|"ok" }[],
+  "blast": { "text": string, "tone": "bad"|"warn"|"ok", "src": "VISION"|"LOG"|"RUNBOOK"|"RISK" }[],
   "fix_steps": { "text": string, "src": "VISION"|"LOG"|"RUNBOOK"|"RISK" }[],
-  "commands": string[],                // shell/kubectl/redis checks to run next
+  "commands": { "cmd": string, "src": "VISION"|"LOG"|"RUNBOOK"|"RISK" }[], // checks to run next + which evidence motivates each
   "support_message": string,           // short customer-facing status
   "postmortem_outline": string[]       // 3-5 bullet outline
 }

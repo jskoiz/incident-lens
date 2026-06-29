@@ -122,6 +122,14 @@ export interface FixStep {
 export interface BlastItem {
   text: string;
   color: string;
+  src?: string; // VISION | LOG | RUNBOOK | RISK
+  srcColor?: string;
+}
+
+export interface CommandItem {
+  cmd: string;
+  src?: string; // VISION | LOG | RUNBOOK | RISK
+  srcColor?: string;
 }
 
 export interface CommanderPlan {
@@ -132,7 +140,7 @@ export interface CommanderPlan {
   root_sources: EvidenceRef[];
   blast: BlastItem[];
   fix_steps: FixStep[];
-  commands: { cmd: string }[];
+  commands: CommandItem[];
   support_message: string;
   postmortem_outline: string[];
 }

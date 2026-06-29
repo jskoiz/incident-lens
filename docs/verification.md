@@ -35,6 +35,25 @@ The smoke script prints only aggregate event counts, timing, mode, and token tot
 It does not print environment variables, raw model output, request bodies, API keys,
 or `.env` contents.
 
+## Run Capture (reproducible proof artifact)
+
+```bash
+npm run capture
+```
+
+`npm run capture` records one full `/api/analyze` run to `exports/`:
+
+- `exports/run-<mode>.ndjson` — the raw streamed event log.
+- `exports/run-<mode>.summary.json` — mode, model, total runtime, token totals,
+  whether tokens were provider-reported or estimated, and per-agent
+  latency/throughput/usage/`time_info`.
+
+It passes the environment through unchanged, so with `CEREBRAS_API_KEY` set it
+captures a `live` run (real Cerebras telemetry) and without it a `demo` run. The
+script never prints or stores the API key or request bodies. `exports/` is
+git-ignored; attach a `live` summary to a submission manually if you want to share
+measured proof. Use this to produce the latency/token evidence judges can inspect.
+
 ## Live Cerebras Validation
 
 Use the live app for model-access checks:

@@ -197,7 +197,10 @@ export function SpeedView({
   const baseElapsed = hasRun ? (Math.min(t, baseTotal) / 1000).toFixed(1) : "0.0";
   const measuredTokps = totalTokens > 0 ? Math.max(1, Math.round(totalTokens / (cerTotal / 1000))) : 0;
   const cerTokps = measuredTokps ? measuredTokps.toLocaleString() : "pending";
-  const multiple = hasRun ? (baseTotal / cerTotal).toFixed(1) : "—";
+  // Always express the ratio as the slower side over the faster side so the
+  // hero number never renders a confusing sub-1× value; the sentence below
+  // names which provider actually won.
+  const multiple = hasRun ? (Math.max(baseTotal, cerTotal) / Math.min(baseTotal, cerTotal)).toFixed(1) : "—";
   const baselineTokps =
     !hasRun
       ? "pending"
@@ -238,8 +241,8 @@ export function SpeedView({
       ? "Run live triage to capture provider event timings."
       : baselineLive && baselineComplete
       ? baseTotal >= cerTotal
-        ? `Cerebras completed ${(baseTotal / cerTotal).toFixed(1)}x faster than OpenAI in this run.`
-        : `OpenAI completed ${(cerTotal / baseTotal).toFixed(1)}x faster than Cerebras in this run.`
+        ? `Cerebras completed ${(baseTotal / cerTotal).toFixed(1)}× faster than OpenAI in this run.`
+        : `OpenAI completed ${(cerTotal / baseTotal).toFixed(1)}× faster than Cerebras in this run.`
       : baselineLive && baselineRunning
         ? "OpenAI comparison is still measuring against the completed Cerebras run."
         : baselineLive && baselineFailed

@@ -6,6 +6,20 @@ on Cerebras turns it into a ranked, evidence-backed plan.
 
 Built for the Cerebras + Google Gemma 4 hackathon.
 
+## Screenshots
+
+### Intake
+
+![Incident Lens intake screen showing a SEV-1 checkout failure and bundled evidence packet](docs/images/incident-lens-intake.png)
+
+### Analysis
+
+![Incident Lens analysis screen showing five specialist agents, live inference, and image evidence](docs/images/incident-lens-analysis.png)
+
+### Telemetry
+
+![Incident Lens telemetry screen comparing Gemma 4 on Cerebras with a measured OpenAI baseline](docs/images/incident-lens-telemetry.png)
+
 ## What it does
 
 - **Multimodal** — a Vision agent reads the dashboard image alongside the text.

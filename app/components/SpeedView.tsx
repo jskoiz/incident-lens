@@ -151,7 +151,7 @@ export function SpeedView({
     ? "Live Cerebras run vs simulated GPU baseline"
     : isDemo
       ? "Demo playback vs simulated GPU baseline"
-      : "Run analysis to populate speed proof";
+      : "Run an analysis to see the latency comparison";
   const telemetrySource = isLive ? (tokensEstimated ? "estimated" : "measured") : isDemo ? "playback" : "pending";
   const speedNote = isDemo ? "playback" : tokensEstimated ? "est" : "";
   const cerStatus = cerDone ? (isDemo ? "PLAYBACK READY" : "REPORT READY") : "REPLAYING";
@@ -182,11 +182,11 @@ export function SpeedView({
               marginBottom: 9,
             }}
           >
-            DURING INCIDENTS, SECONDS MATTER
+            RUN VS SIMULATED BASELINE
           </div>
           <div style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-.02em", color: C.ink }}>{speedTitle}</div>
           <div style={{ fontSize: 12, color: C.muted, marginTop: 7, lineHeight: 1.45 }}>
-            Cerebras side: <b style={{ color: modeColor }}>{modeLabel}</b> · GPU baseline:{" "}
+            Cerebras: <b style={{ color: modeColor }}>{modeLabel}</b> · GPU baseline:{" "}
             <b style={{ color: C.muted }}>{baselineSimulated ? "SIMULATED ESTIMATE" : "LIVE PROVIDER"}</b>
           </div>
         </div>
@@ -278,9 +278,9 @@ export function SpeedView({
             }}
           >
             {cerDone
-              ? `All 5 agents complete · full action plan in ${(cerTotal / 1000).toFixed(1)}s`
-              : `${cerDoneN} of 5 agents complete`}
-            {cerReal ? " · bars reflect measured per-agent latency" : ""}
+              ? `5 of 5 agents done · full plan in ${(cerTotal / 1000).toFixed(1)}s`
+              : `${cerDoneN} of 5 agents done`}
+            {cerReal ? ` · bars show ${isLive ? "measured" : "playback"} per-agent latency` : ""}
           </div>
         </div>
 
@@ -298,7 +298,7 @@ export function SpeedView({
           }}
         >
           <div className="il-race-card-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-            <span style={{ fontSize: 14, fontWeight: 600, color: C.muted }}>Baseline · GPU provider estimate</span>
+            <span style={{ fontSize: 14, fontWeight: 600, color: C.muted }}>Simulated GPU baseline</span>
             <StatusPill color={C.muted}>SIMULATED</StatusPill>
           </div>
           <div className="il-race-metric" style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
@@ -318,7 +318,7 @@ export function SpeedView({
               borderTop: `1px solid ${C.border}`,
             }}
           >
-            {baseDoneN} of 5 complete · simulated ~{(baseTotal / 1000).toFixed(1)}s to full report
+            {baseDoneN} of 5 done · simulated ~{(baseTotal / 1000).toFixed(1)}s to full report
           </div>
         </div>
       </div>
@@ -362,15 +362,17 @@ export function SpeedView({
       <div className="il-speed-summary" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 13, marginTop: 24 }}>
         <div style={{ fontFamily: FONT.mono, fontSize: 30, fontWeight: 700, color: C.ink }}>{multiple}×</div>
         <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.45 }}>
-          faster to root cause + fix in this labeled comparison.
+          faster to a full action plan, in this labeled comparison.
           <br />
           {isLive
-            ? "The measured Cerebras run is replayed against a simulated GPU baseline, not a second live provider."
-            : "Recorded demo playback is replayed against a simulated GPU baseline, not live inference."}
+            ? "Measured Cerebras run replayed against a simulated GPU baseline — not a second live provider."
+            : "Recorded demo playback replayed against a simulated GPU baseline — not live inference."}
         </div>
       </div>
       <div style={{ textAlign: "center", fontSize: 10, color: C.faint2, fontFamily: FONT.mono, marginTop: 14 }}>
-        Cerebras bars replay measured per-agent latency · GPU baseline is simulated for comparison
+        {mode
+          ? `Cerebras bars are ${isLive ? "measured" : "playback"} latency; GPU baseline is simulated.`
+          : "GPU baseline is simulated for comparison."}
       </div>
     </main>
   );

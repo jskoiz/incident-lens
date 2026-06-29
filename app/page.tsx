@@ -404,8 +404,8 @@ export default function Page() {
     r.mode === "live"
       ? `live inference · ${r.model || "gemma-4-31b"} on Cerebras`
       : r.mode === "demo"
-        ? "demo playback · deterministic fallback, not live inference"
-        : "gemma-4-31b on Cerebras · multimodal inference";
+        ? "demo playback · canned run, not live inference"
+        : "gemma-4-31b on Cerebras · idle";
 
   const runVM = {
     mode: r.mode,
@@ -474,7 +474,7 @@ export default function Page() {
                 fontSize: 12,
               }}
             >
-              {sampleError ? `Sample incident failed to load: ${sampleError}` : "Loading sample incident packet..."}
+              {sampleError ? `Couldn't load this incident: ${sampleError}` : "Loading packet…"}
             </div>
           </main>
         ))}
@@ -514,7 +514,7 @@ export default function Page() {
           color: C.faint2,
         }}
       >
-        <span>Incident Lens · multi-agent swarm</span>
+        <span>Incident Lens · 5-agent analysis</span>
         <span>{footerNote}</span>
       </footer>
     </div>

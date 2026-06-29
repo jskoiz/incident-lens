@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import Image from "next/image";
 import { C, FONT } from "@/lib/theme";
 import { IncidentPacket } from "@/lib/types";
@@ -55,6 +56,15 @@ export function IntakeView({
   const runbookLines = runbook ? countLines(runbook.content) : 0;
   const noteChars = note ? note.content.length : 0;
 
+  // Evidence is read-only styled by default; each card can flip to an editable
+  // textarea so the packet stays tweakable before a run.
+  const [editing, setEditing] = useState<{ log: boolean; runbook: boolean; note: boolean }>({
+    log: false,
+    runbook: false,
+    note: false,
+  });
+  const toggleEdit = (key: "log" | "runbook" | "note") => setEditing((prev) => ({ ...prev, [key]: !prev[key] }));
+
   const updateLog = (content: string) => {
     const current = log ?? { id: "primary-log", label: "Log evidence", content: "" };
     onIncidentChange({ ...incident, logs: [{ ...current, content }] });
@@ -87,7 +97,7 @@ export function IntakeView({
   };
 
   const canRun = Boolean(screenshot?.data_url && log?.content.trim() && runbook?.content.trim() && note?.content.trim());
-  const summary = sampleIncidents.find((sample) => sample.id === selectedSampleId)?.summary ?? "Select a sample incident.";
+  const summary = sampleIncidents.find((sample) => sample.id === selectedSampleId)?.summary ?? "Pick a bundled incident above.";
 
   return (
     <main className="il-main il-main-intake">
@@ -134,7 +144,7 @@ export function IntakeView({
             <span style={{ fontSize: 15, fontWeight: 600, color: C.ink, overflowWrap: "anywhere" }}>{incident.title}</span>
           </div>
           <div className="il-wrap-anywhere" style={{ fontSize: 11.5, color: C.muted, marginTop: 5, fontFamily: FONT.mono }}>
-            opened {hhmm} UTC · auto-paged from PagerDuty · {incident.services.length} services touched
+            opened {hhmm} UTC · paged by PagerDuty · {incident.services.length} services affected
           </div>
         </div>
         <div style={{ fontSize: 11, color: C.faint, fontFamily: FONT.mono, textAlign: "right" }}>
@@ -148,9 +158,9 @@ export function IntakeView({
         className="il-sample-selector"
         style={{
           display: "flex",
-          alignItems: "center",
-          gap: 16,
-          flexWrap: "wrap",
+          flexDirection: "column",
+          alignItems: "stretch",
+          gap: 12,
           background: C.panelAlt,
           border: `1px solid ${C.border2}`,
           borderRadius: 0,
@@ -158,7 +168,7 @@ export function IntakeView({
           marginBottom: 20,
         }}
       >
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ minWidth: 0 }}>
           <div
             style={{
               fontSize: 10,
@@ -168,9 +178,9 @@ export function IntakeView({
               fontFamily: FONT.mono,
             }}
           >
-            BUNDLED INCIDENT PACKET
+            BUNDLED INCIDENT
           </div>
-          <div className="il-wrap-anywhere" style={{ fontSize: 12, color: C.muted, marginTop: 5 }}>
+          <div className="il-wrap-anywhere" style={{ fontSize: 12.5, color: C.ink2, marginTop: 6, lineHeight: 1.5 }}>
             {summary}
           </div>
         </div>
@@ -184,7 +194,8 @@ export function IntakeView({
             border: `1px solid ${C.border2}`,
             borderRadius: 0,
             padding: 3,
-            flex: "none",
+            width: "100%",
+            flexWrap: "wrap",
           }}
         >
           {sampleIncidents.map((sample) => {
@@ -202,6 +213,9 @@ export function IntakeView({
                   fontWeight: 500,
                   padding: "7px 12px",
                   borderRadius: 0,
+                  flex: "1 1 auto",
+                  textAlign: "center",
+                  whiteSpace: "nowrap",
                   background: on ? "#1e2027" : "transparent",
                   color: on ? C.ink : "#7a808a",
                   transition: "all .15s",
@@ -214,13 +228,13 @@ export function IntakeView({
         </div>
       </div>
 
-      <SectionLabel>ATTACHED EVIDENCE</SectionLabel>
+      <SectionLabel>EVIDENCE</SectionLabel>
 
       <div className="il-intake-grid">
         {/* dashboard screenshot */}
         <Card>
           <Row>
-            <CardTitle>Dashboard screenshot</CardTitle>
+            <CardTitle>Dashboard</CardTitle>
             <Tag>{screenshot?.mime_type ?? "image"}</Tag>
           </Row>
           {screenshot ? (
@@ -254,7 +268,7 @@ export function IntakeView({
                 fontSize: 11,
               }}
             >
-              no screenshot loaded
+              no dashboard image
             </div>
           )}
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
@@ -276,9 +290,9 @@ export function IntakeView({
 
         {/* ingest summary */}
         <Card>
-          <CardTitle>Ingested for this incident</CardTitle>
+          <CardTitle>Packet contents</CardTitle>
           <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
-            <SummaryRow label="screenshot / dashboard" count={screenshot ? "1" : "0"} />
+            <SummaryRow label="dashboard image" count={screenshot ? "1" : "0"} />
             <SummaryRow label="log lines" count={String(logLines)} />
             <SummaryRow label="runbook lines" count={String(runbookLines)} />
             <SummaryRow label="support note chars" count={String(noteChars)} />
@@ -289,53 +303,47 @@ export function IntakeView({
             disabled={sampleLoading}
             style={{ ...ghostButtonStyle, opacity: sampleLoading ? 0.7 : 1 }}
           >
-            {sampleLoading ? "Loading bundled sample..." : "Reload bundled sample"}
+            {sampleLoading ? "Resetting…" : "Reset to bundled sample"}
           </button>
           {sampleError && <div style={{ color: C.red, fontSize: 10.5, fontFamily: FONT.mono }}>{sampleError}</div>}
         </Card>
 
         {/* logs */}
-        <Card>
-          <Row>
-            <CardTitle>{log?.label ?? "Log evidence"}</CardTitle>
-            <Tag>{logLines} lines</Tag>
-          </Row>
-          <textarea
-            aria-label="Log evidence"
-            className="il-wrap-anywhere"
-            value={log?.content ?? ""}
-            onChange={(event) => updateLog(event.target.value)}
-            style={{ ...evidenceTextareaStyle, fontSize: 10.5, lineHeight: 1.75 }}
-          />
-        </Card>
+        <EvidenceCard
+          title={log?.label ?? "Log evidence"}
+          tag={<Tag>{logLines} lines</Tag>}
+          value={log?.content ?? ""}
+          onChange={updateLog}
+          ariaLabel="Log evidence"
+          variant="log"
+          editing={editing.log}
+          onToggleEdit={() => toggleEdit("log")}
+        />
 
         {/* runbook */}
-        <Card>
-          <Row>
-            <CardTitle>{runbook?.label ?? "Runbook snippet"}</CardTitle>
-            <Tag>{runbookLines} lines</Tag>
-          </Row>
-          <textarea
-            aria-label="Runbook evidence"
-            value={runbook?.content ?? ""}
-            onChange={(event) => updateRunbook(event.target.value)}
-            style={{ ...evidenceTextareaStyle, fontSize: 11, lineHeight: 1.65 }}
-          />
-        </Card>
+        <EvidenceCard
+          title={runbook?.label ?? "Runbook snippet"}
+          tag={<Tag>{runbookLines} lines</Tag>}
+          value={runbook?.content ?? ""}
+          onChange={updateRunbook}
+          ariaLabel="Runbook evidence"
+          variant="mono"
+          editing={editing.runbook}
+          onToggleEdit={() => toggleEdit("runbook")}
+        />
 
-        {/* support note */}
-        <Card>
-          <Row>
-            <CardTitle>{note?.label ?? "Support report"}</CardTitle>
-            <Tag>customer impact</Tag>
-          </Row>
-          <textarea
-            aria-label="Support note evidence"
-            value={note?.content ?? ""}
-            onChange={(event) => updateNote(event.target.value)}
-            style={{ ...evidenceTextareaStyle, fontFamily: FONT.sans, fontSize: 12.5, lineHeight: 1.6, color: C.ink2 }}
-          />
-        </Card>
+        {/* support note — spans full width so it doesn't leave a dead cell beside it */}
+        <EvidenceCard
+          title={note?.label ?? "Support report"}
+          tag={<Tag>customer impact</Tag>}
+          value={note?.content ?? ""}
+          onChange={updateNote}
+          ariaLabel="Support note evidence"
+          variant="sans"
+          editing={editing.note}
+          onToggleEdit={() => toggleEdit("note")}
+          wide
+        />
       </div>
 
       {/* CTA */}
@@ -353,9 +361,9 @@ export function IntakeView({
         }}
       >
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 14, fontWeight: 600, color: C.ink }}>Dispatch the swarm</div>
+          <div style={{ fontSize: 14, fontWeight: 600, color: C.ink }}>Run the analysis</div>
           <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>
-            5 specialist agents analyze this edited packet in parallel — nothing leaves the browser before Run.
+            Four agents read this packet in parallel; a Commander merges their findings. Nothing leaves the browser until you Run.
           </div>
         </div>
         <button
@@ -428,7 +436,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
-function Card({ children }: { children: React.ReactNode }) {
+function Card({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
   return (
     <div
       className="il-card"
@@ -440,6 +448,7 @@ function Card({ children }: { children: React.ReactNode }) {
         display: "flex",
         flexDirection: "column",
         gap: 11,
+        ...style,
       }}
     >
       {children}
@@ -484,6 +493,179 @@ function SummaryRow({ label, count }: { label: string; count: string }) {
       <span style={{ width: 5, height: 5, borderRadius: "50%", background: C.faint, flex: "none" }} />
       <span style={{ flex: 1, fontSize: 12, color: C.ink2, fontFamily: FONT.mono }}>{label}</span>
       <span style={{ fontSize: 12, fontWeight: 600, color: C.ink, fontFamily: FONT.mono }}>{count}</span>
+    </div>
+  );
+}
+
+// ---- evidence cards: read-only styled by default, editable on toggle --------
+
+type EvidenceVariant = "log" | "mono" | "sans";
+
+const editToggleStyle: React.CSSProperties = {
+  border: `1px solid ${C.borderBtn}`,
+  cursor: "pointer",
+  fontSize: 9.5,
+  fontWeight: 500,
+  color: C.muted,
+  background: "transparent",
+  padding: "2px 9px",
+  borderRadius: 0,
+  fontFamily: FONT.mono,
+  flex: "none",
+  transition: "border-color .15s, color .15s",
+};
+
+const readoutBoxStyle: React.CSSProperties = {
+  background: C.inset,
+  border: `1px solid ${C.border}`,
+  borderRadius: 0,
+  padding: 11,
+  overflow: "auto",
+};
+
+function EvidenceCard({
+  title,
+  tag,
+  value,
+  onChange,
+  ariaLabel,
+  variant,
+  editing,
+  onToggleEdit,
+  wide,
+}: {
+  title: string;
+  tag: React.ReactNode;
+  value: string;
+  onChange: (value: string) => void;
+  ariaLabel: string;
+  variant: EvidenceVariant;
+  editing: boolean;
+  onToggleEdit: () => void;
+  wide?: boolean;
+}) {
+  const textareaStyle: React.CSSProperties =
+    variant === "log"
+      ? { ...evidenceTextareaStyle, fontSize: 10.5, lineHeight: 1.75 }
+      : variant === "mono"
+        ? { ...evidenceTextareaStyle, fontSize: 11, lineHeight: 1.65 }
+        : { ...evidenceTextareaStyle, minHeight: 104, fontFamily: FONT.sans, fontSize: 12.5, lineHeight: 1.6, color: C.ink2 };
+
+  return (
+    <Card style={wide ? { gridColumn: "1 / -1" } : undefined}>
+      <Row>
+        <CardTitle>{title}</CardTitle>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {tag}
+          <button
+            type="button"
+            onClick={onToggleEdit}
+            className="il-btn-ghost"
+            aria-label={`${editing ? "Stop editing" : "Edit"} ${ariaLabel}`}
+            style={editing ? { ...editToggleStyle, color: C.ink2, border: `1px solid ${C.chipBorder}` } : editToggleStyle}
+          >
+            {editing ? "Done" : "Edit"}
+          </button>
+        </div>
+      </Row>
+      {editing ? (
+        <textarea
+          aria-label={ariaLabel}
+          className="il-wrap-anywhere"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          style={textareaStyle}
+        />
+      ) : variant === "log" ? (
+        <LogReadout content={value} />
+      ) : variant === "mono" ? (
+        <MonoReadout content={value} />
+      ) : (
+        <NoteReadout content={value} />
+      )}
+    </Card>
+  );
+}
+
+const LOG_HILITE_SPLIT =
+  /(\b5\d{2}\b|ECONNREFUSED|timeout|exhausted|expired|mapping_exception|dead-letter|x509|lock wait)/gi;
+const LOG_HILITE_TEST = /^(5\d{2}|ECONNREFUSED|timeout|exhausted|expired|mapping_exception|dead-letter|x509|lock wait)$/i;
+
+function highlightLogRest(text: string) {
+  return text.split(LOG_HILITE_SPLIT).map((part, i) =>
+    LOG_HILITE_TEST.test(part) ? (
+      <span key={i} style={{ color: C.red }}>
+        {part}
+      </span>
+    ) : (
+      <span key={i}>{part}</span>
+    ),
+  );
+}
+
+function LogLine({ line }: { line: string }) {
+  if (!line.trim()) return <div>&nbsp;</div>;
+  const match = line.match(/^(\d{2}:\d{2}:\d{2})\s+(ERROR|WARN|INFO)\b\s*(.*)$/);
+  if (!match) return <div style={{ color: C.muted, whiteSpace: "pre-wrap" }}>{line}</div>;
+  const [, ts, level, rest] = match;
+  const levelColor = level === "ERROR" ? C.red : level === "WARN" ? C.ink2 : C.faint;
+  const restColor = level === "ERROR" ? C.ink2 : C.muted;
+  return (
+    <div style={{ whiteSpace: "pre-wrap" }}>
+      <span style={{ color: C.faint }}>{ts} </span>
+      <span style={{ color: levelColor, fontWeight: 600 }}>{level} </span>
+      <span style={{ color: restColor }}>{highlightLogRest(rest)}</span>
+    </div>
+  );
+}
+
+function LogReadout({ content }: { content: string }) {
+  return (
+    <div
+      className="il-wrap-anywhere"
+      style={{ ...readoutBoxStyle, fontFamily: FONT.mono, fontSize: 10.5, lineHeight: 1.75, minHeight: 154, maxHeight: 230 }}
+    >
+      {content.split("\n").map((line, i) => (
+        <LogLine key={i} line={line} />
+      ))}
+    </div>
+  );
+}
+
+function MonoReadout({ content }: { content: string }) {
+  return (
+    <div
+      className="il-wrap-anywhere"
+      style={{ ...readoutBoxStyle, fontFamily: FONT.mono, fontSize: 11, lineHeight: 1.65, minHeight: 154, maxHeight: 230 }}
+    >
+      {content.split("\n").map((line, i) => {
+        const strong = i === 0 || /^(Remediation order:|Checks:|Known failure mode:|Common cause:)/i.test(line.trim());
+        return (
+          <div key={i} style={{ color: strong ? C.ink2 : C.muted, fontWeight: strong ? 600 : 400, whiteSpace: "pre-wrap" }}>
+            {line || " "}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function NoteReadout({ content }: { content: string }) {
+  return (
+    <div
+      className="il-wrap-anywhere"
+      style={{
+        ...readoutBoxStyle,
+        fontFamily: FONT.sans,
+        fontSize: 12.5,
+        lineHeight: 1.6,
+        color: C.ink2,
+        minHeight: 104,
+        maxHeight: 230,
+        whiteSpace: "pre-wrap",
+      }}
+    >
+      {content.trim() || "No support note supplied."}
     </div>
   );
 }

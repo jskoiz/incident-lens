@@ -367,40 +367,45 @@ function createWarehouseEtlFreshnessIncident(dashboardDataUrl: string): Incident
 export const SAMPLE_INCIDENTS: readonly SampleIncidentDefinition[] = [
   {
     id: "checkout-payments",
-    label: "Checkout payments outage",
-    summary: "Redis pool saturation after payment-service deploy.",
+    label: "Checkout 503s · Redis pool",
+    summary:
+      "Checkout success 61% (was 98%). Redis pool exhausted in payment-service after deploy abc123; ~12,400 carts stuck across US/EU/APAC.",
     dashboardPath: "/sample/checkout-dashboard.png",
     dashboardMimeType: DASHBOARD_MIME_TYPE,
     createPacket: createCheckoutIncident,
   },
   {
     id: "api-gateway-tls",
-    label: "API gateway TLS expiry",
-    summary: "Expired gateway certificate breaks public API handshakes.",
+    label: "Public API · TLS handshakes",
+    summary:
+      "Public API at 72%, 525s on /oauth/token. Renewed gateway cert exists but ingress still serves the old secret; SSO breaking for 38 EU/US tenants.",
     dashboardPath: "/sample/api-gateway-tls-dashboard.png",
     dashboardMimeType: DASHBOARD_MIME_TYPE,
     createPacket: createApiGatewayTlsIncident,
   },
   {
     id: "auth-db-replica-lag",
-    label: "Auth DB replica lag",
-    summary: "Read-replica lag causes login and SSO failures.",
+    label: "Logins failing · replica lag",
+    summary:
+      "Login success 68% (was 99.2%), /login 504s. Postgres read-replica lag up to 41.7s after the readReplicaRouting rollout; new sign-ins and SSO fail, existing mobile sessions OK.",
     dashboardPath: "/sample/auth-db-replica-lag-dashboard.png",
     dashboardMimeType: DASHBOARD_MIME_TYPE,
     createPacket: createAuthDbReplicaLagIncident,
   },
   {
     id: "search-index-backlog",
-    label: "Search indexing backlog",
-    summary: "Schema deploy causes stale catalog search results.",
+    label: "Stale search · index backlog",
+    summary:
+      "Search results 51m stale, conversion down 27%. Schema v42 dropped availability_zone, rejecting 9,842 docs (18,442 dead-lettered); browse and checkout healthy, only search degraded.",
     dashboardPath: "/sample/search-index-backlog-dashboard.png",
     dashboardMimeType: DASHBOARD_MIME_TYPE,
     createPacket: createSearchIndexBacklogIncident,
   },
   {
     id: "warehouse-etl-freshness",
-    label: "Warehouse freshness breach",
-    summary: "Analytics backfill blocks revenue dashboard refresh.",
+    label: "Revenue dashboard stale",
+    summary:
+      "Revenue dashboard 147m stale (threshold 30m). Backfill bf-2044 is hogging ANALYTICS_XS and starving the hourly models; finance has stale ARR exports before a board meeting, product unaffected.",
     dashboardPath: "/sample/warehouse-etl-freshness-dashboard.png",
     dashboardMimeType: DASHBOARD_MIME_TYPE,
     createPacket: createWarehouseEtlFreshnessIncident,

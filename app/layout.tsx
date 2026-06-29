@@ -17,9 +17,9 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Incident Lens — multimodal incident-response swarm",
+  title: "Incident Lens — 5 agents, one action plan",
   description:
-    "Drop in incident evidence and watch a Vision/Log/Runbook/Risk/Commander agent swarm produce an evidence-backed action plan in seconds, powered by gemma-4-31b on Cerebras.",
+    "Drop in the evidence — screenshots, logs, runbooks. Four agents (Vision, Log, Runbook, Risk) read it in parallel and a Commander merges their findings into one evidence-backed action plan. Runs gemma-4-31b on Cerebras.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

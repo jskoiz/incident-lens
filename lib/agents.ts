@@ -6,7 +6,7 @@ import { C } from "./theme";
 export const AGENT_META: Record<AgentId, AgentMeta> = {
   vision: { id: "vision", name: "VISION", role: "dashboards · charts · status pages", accent: C.accent },
   log: { id: "log", name: "LOG", role: "logs · traces · error streams", accent: C.accent },
-  runbook: { id: "runbook", name: "RUNBOOK", role: "internal docs · ADRs · playbooks", accent: C.accent },
+  runbook: { id: "runbook", name: "RUNBOOK", role: "runbooks · ADRs · internal docs", accent: C.accent },
   risk: { id: "risk", name: "RISK", role: "blast radius · security · impact", accent: C.accent },
   commander: { id: "commander", name: "COMMANDER", role: "merges findings · ranks fixes", accent: C.accent },
 };

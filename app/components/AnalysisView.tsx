@@ -26,13 +26,13 @@ export function AnalysisView({
   const visionCaption =
     vision.status === "done"
       ? vision.finding ||
-        "Read the dashboard screenshot — localized the visible incident anomaly."
+        "Read the dashboard screenshot and located the anomaly."
       : vision.status === "running"
-        ? "Reading dashboard screenshot — scanning latency panels and status tiles…"
-        : "Awaiting run — drop a Grafana or status-page screenshot above.";
+        ? "Reading the dashboard — checking latency panels and status tiles."
+        : "Drop a Grafana or status-page screenshot above to start.";
 
   const runDotColor = run.done ? C.ink2 : run.running ? C.accent : C.faint;
-  const runLabel = run.done ? "Analysis complete" : run.running ? "Swarm analyzing…" : "Idle — press Run";
+  const runLabel = run.done ? "Analysis complete" : run.running ? "Agents analyzing…" : "Idle — press Run";
   const modeColor = run.mode === "live" ? C.accent : C.muted;
   const plan = run.plan;
   const openQuestions = plan?.open_questions ?? [];
@@ -265,7 +265,7 @@ export function AnalysisView({
               </div>
               {run.commanderDegraded && (
                 <div style={{ fontSize: 10, color: C.muted, fontFamily: FONT.mono, marginTop: 3 }}>
-                  ⚠ commander call failed — showing deterministic fallback plan
+                  ⚠ Commander call failed — showing fallback plan
                 </div>
               )}
             </div>
@@ -445,7 +445,7 @@ export function AnalysisView({
                 }}
               >
                 <div style={{ marginBottom: 11 }}>
-                  <Label color={C.muted}>COMMANDS / CHECKS TO RUN NEXT</Label>
+                  <Label color={C.muted}>COMMANDS TO RUN NEXT</Label>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {plan.commands.map((c, i) => (
@@ -510,11 +510,11 @@ function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM
   const proofCaption =
     run.mode === "live"
       ? run.tokensEstimated
-        ? "live Cerebras run · latency measured; token counts estimated (no usage in stream)"
-        : "live Cerebras telemetry — measured per agent; no second-provider call"
+        ? "Live Cerebras run — latency measured, token counts estimated"
+        : "Live Cerebras run — latency and tokens measured per agent"
       : run.mode === "demo"
-        ? "deterministic demo playback — figures below are simulated, not measured"
-        : "awaiting first token…";
+        ? "Demo playback — figures below are simulated, not measured"
+        : "Waiting for first token…";
   const runtime = run.done && run.totalMs ? formatMs(run.totalMs) : `${elapsed}s`;
   const totalTokens =
     typeof run.usage?.total_tokens === "number"

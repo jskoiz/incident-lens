@@ -60,7 +60,7 @@ export function TopBar({
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 14.5, fontWeight: 600, letterSpacing: "-.01em", lineHeight: 1 }}>Incident Lens</div>
           <div style={{ fontSize: 10, color: C.faint, fontFamily: FONT.mono, letterSpacing: ".02em", marginTop: 3 }}>
-            multimodal incident-response swarm
+            5 agents · one action plan
           </div>
         </div>
       </div>
@@ -80,7 +80,7 @@ export function TopBar({
           Intake
         </Tab>
         <Tab on={view === "analysis"} onClick={() => setView("analysis")}>
-          Live Analysis
+          Analysis
         </Tab>
         {showSpeedTab && (
           <Tab on={view === "speed"} onClick={() => setView("speed")}>

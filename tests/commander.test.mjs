@@ -103,7 +103,7 @@ test("parseCommanderPlan falls back on malformed and missing required fields", (
   assert.deepEqual(missing.open_questions, []);
 });
 
-test("parseCommanderPlan maps source labels and colors", () => {
+test("parseCommanderPlan maps source labels (neutral source chips)", () => {
   const plan = parseCommanderPlan(
     commanderJson({
       triage_sources: ["vision", "log", "UNKNOWN"],
@@ -116,12 +116,20 @@ test("parseCommanderPlan maps source labels and colors", () => {
 
   assert.deepEqual(plan.triage_sources.map((s) => s.label), ["VISION", "LOG"]);
   assert.deepEqual(plan.root_sources.map((s) => s.label), ["RUNBOOK"]);
+  // Source attribution is rendered with neutral chips now — all sources share C.muted.
   assert.equal(plan.blast[0].src, "VISION");
-  assert.equal(plan.blast[0].srcColor, C.blue);
+  assert.equal(plan.blast[0].srcColor, C.muted);
+  // Blast dot color encodes risk: "warn" tone is not a risk row, so it is faint.
+  assert.equal(plan.blast[0].color, C.faint);
   assert.equal(plan.fix_steps[0].src, "RUNBOOK");
-  assert.equal(plan.fix_steps[0].srcColor, C.purple);
+  assert.equal(plan.fix_steps[0].srcColor, C.muted);
   assert.equal(plan.commands[0].src, "RISK");
-  assert.equal(plan.commands[0].srcColor, C.red);
+  assert.equal(plan.commands[0].srcColor, C.muted);
+});
+
+test("parseCommanderPlan marks bad-tone blast rows as risk (red dot)", () => {
+  const plan = parseCommanderPlan(commanderJson());
+  assert.equal(plan.blast[0].color, C.red);
 });
 
 test("parseCommanderPlan preserves structured open_questions", () => {
@@ -141,7 +149,7 @@ test("parseCommanderPlan preserves structured open_questions", () => {
     ["Vision shows the spike before the log window starts.", "Confirm queue depth before draining retries."],
   );
   assert.equal(plan.open_questions?.[0].src, "VISION");
-  assert.equal(plan.open_questions?.[0].srcColor, C.blue);
+  assert.equal(plan.open_questions?.[0].srcColor, C.muted);
   assert.equal(plan.open_questions?.[1].src, "RUNBOOK");
-  assert.equal(plan.open_questions?.[1].srcColor, C.purple);
+  assert.equal(plan.open_questions?.[1].srcColor, C.muted);
 });

@@ -26,13 +26,14 @@ export function AnalysisView({
   const visionCaption =
     vision.status === "done"
       ? vision.finding ||
-        "Read the dashboard screenshot — localized a p95 latency spike and a checkout success drop."
+        "Read the dashboard screenshot — localized the visible incident anomaly."
       : vision.status === "running"
         ? "Reading dashboard screenshot — scanning latency panels and status tiles…"
         : "Awaiting run — drop a Grafana or status-page screenshot above.";
 
-  const runDotColor = run.done ? C.green : run.running ? C.blue : C.faint2;
+  const runDotColor = run.done ? C.ink2 : run.running ? C.accent : C.faint;
   const runLabel = run.done ? "Analysis complete" : run.running ? "Swarm analyzing…" : "Idle — press Run";
+  const modeColor = run.mode === "live" ? C.accent : C.muted;
   const plan = run.plan;
   const openQuestions = plan?.open_questions ?? [];
   const exportPlan = () => {
@@ -66,19 +67,18 @@ export function AnalysisView({
   return (
     <main className="il-main il-main-analysis">
       {/* run controls */}
-      <div className="il-analysis-controls" style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 20 }}>
+      <div className="il-analysis-controls" style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 18 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
           <span
             style={{
-              width: 9,
-              height: 9,
+              width: 8,
+              height: 8,
               borderRadius: "50%",
               background: runDotColor,
-              boxShadow: `0 0 9px ${runDotColor}`,
               animation: run.running ? "ilPulse 1.2s infinite" : "none",
             }}
           />
-          <span style={{ fontSize: 13, fontWeight: 600, color: C.text2, fontFamily: FONT.mono }}>{runLabel}</span>
+          <span style={{ fontSize: 13, fontWeight: 500, color: C.ink2, fontFamily: FONT.mono }}>{runLabel}</span>
         </div>
         <span style={{ fontSize: 11, color: C.faint, fontFamily: FONT.mono }}>
           {incident.severity} · {incident.incident_id} · 5 agents
@@ -87,12 +87,12 @@ export function AnalysisView({
           <span
             style={{
               fontSize: 9,
-              fontWeight: 700,
+              fontWeight: 600,
               letterSpacing: ".08em",
               fontFamily: FONT.mono,
-              color: run.mode === "live" ? C.green : C.amber,
-              border: `1px solid ${run.mode === "live" ? C.green : C.amber}`,
-              borderRadius: 5,
+              color: modeColor,
+              border: "1px solid currentColor",
+              borderRadius: 0,
               padding: "3px 8px",
             }}
             title={run.reason}
@@ -105,14 +105,15 @@ export function AnalysisView({
           onClick={onRerun}
           className="il-btn-ghost"
           style={{
-            border: `1px solid #2a3140`,
+            border: `1px solid ${C.borderBtn}`,
             cursor: "pointer",
             fontSize: 12,
-            fontWeight: 600,
-            color: C.text2,
+            fontWeight: 500,
+            color: C.ink2,
             background: C.panel,
             padding: "8px 15px",
-            borderRadius: 8,
+            borderRadius: 0,
+            transition: "border-color .15s, color .15s",
           }}
         >
           ↻ Re-run
@@ -130,7 +131,7 @@ export function AnalysisView({
           alignItems: "center",
           background: C.panel,
           border: `1px solid ${C.border2}`,
-          borderRadius: 11,
+          borderRadius: 0,
           padding: 14,
           marginBottom: 14,
         }}
@@ -146,7 +147,7 @@ export function AnalysisView({
               style={{
                 objectFit: "cover",
                 objectPosition: "top",
-                borderRadius: 8,
+                borderRadius: 0,
                 border: `1px solid ${C.border}`,
                 display: "block",
               }}
@@ -156,7 +157,7 @@ export function AnalysisView({
               style={{
                 width: "100%",
                 height: "100%",
-                borderRadius: 8,
+                borderRadius: 0,
                 border: `1px dashed ${C.border2}`,
                 display: "grid",
                 placeItems: "center",
@@ -177,24 +178,23 @@ export function AnalysisView({
                 left: "45%",
                 width: "44%",
                 height: "54%",
-                border: `2px solid ${C.blue}`,
-                borderRadius: 5,
-                boxShadow: `0 0 0 2px rgba(91,200,245,.16),0 0 18px rgba(91,200,245,.45)`,
+                border: `1.5px solid ${C.accent}`,
+                borderRadius: 0,
                 pointerEvents: "none",
               }}
             >
               <span
                 style={{
                   position: "absolute",
-                  top: -21,
-                  left: -2,
-                  background: C.blue,
-                  color: "#06121a",
+                  top: -20,
+                  left: -1,
+                  background: C.accent,
+                  color: C.bg,
                   fontFamily: FONT.mono,
-                  fontSize: 9.5,
-                  fontWeight: 700,
+                  fontSize: 9,
+                  fontWeight: 600,
                   padding: "2px 6px",
-                  borderRadius: 4,
+                  borderRadius: 0,
                   whiteSpace: "nowrap",
                 }}
               >
@@ -207,16 +207,16 @@ export function AnalysisView({
           <div
             style={{
               fontSize: 9,
-              fontWeight: 700,
-              letterSpacing: ".1em",
+              fontWeight: 600,
+              letterSpacing: ".12em",
               fontFamily: FONT.mono,
-              color: C.blue,
+              color: C.muted,
               marginBottom: 9,
             }}
           >
             VISION AGENT · MULTIMODAL INPUT
           </div>
-          <div style={{ fontSize: 13.5, color: C.text2, lineHeight: 1.55 }}>{visionCaption}</div>
+          <div style={{ fontSize: 13.5, color: C.ink2, lineHeight: 1.55 }}>{visionCaption}</div>
           <div style={{ fontSize: 10.5, color: C.faint, fontFamily: FONT.mono, marginTop: 10 }}>
             image_url · base64 data URI · gemma-4-31b vision
           </div>
@@ -235,10 +235,10 @@ export function AnalysisView({
         <div
           className="il-fade"
           style={{
-            marginTop: 16,
-            background: "linear-gradient(180deg,#12161e,#0f131a)",
-            border: `1px solid ${C.border3}`,
-            borderRadius: 13,
+            marginTop: 14,
+            background: C.panel,
+            border: `1px solid ${C.borderEmph}`,
+            borderRadius: 0,
             padding: "20px 22px",
           }}
         >
@@ -250,21 +250,21 @@ export function AnalysisView({
               gap: 11,
               marginBottom: 18,
               paddingBottom: 16,
-              borderBottom: "1px solid #1c222d",
+              borderBottom: `1px solid ${C.border2}`,
             }}
           >
-            <span style={{ width: 9, height: 9, borderRadius: 2, background: C.green, boxShadow: `0 0 9px ${C.green}` }} />
+            <span style={{ width: 7, height: 7, borderRadius: "50%", background: C.accent, flex: "none" }} />
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 13.5, fontWeight: 700, letterSpacing: ".02em" }}>
-                COMMANDER · Final Action Plan
+              <div style={{ fontSize: 13, fontWeight: 700, letterSpacing: ".03em", color: C.ink }}>
+                COMMANDER · FINAL ACTION PLAN
               </div>
-              <div style={{ fontSize: 10.5, color: C.faint, fontFamily: FONT.mono, marginTop: 3 }}>
+              <div style={{ fontSize: 10.5, color: C.faint, fontFamily: FONT.mono, marginTop: 4 }}>
                 {run.done
                   ? `merged Vision · Log · Runbook · Risk → resolved in ${elapsed}s · ${run.totalTokens.toLocaleString()} tokens`
                   : "merging findings from 4 agents…"}
               </div>
               {run.commanderDegraded && (
-                <div style={{ fontSize: 10, color: C.amber, fontFamily: FONT.mono, marginTop: 3 }}>
+                <div style={{ fontSize: 10, color: C.muted, fontFamily: FONT.mono, marginTop: 3 }}>
                   ⚠ commander call failed — showing deterministic fallback plan
                 </div>
               )}
@@ -274,15 +274,16 @@ export function AnalysisView({
               onClick={exportPlan}
               className="il-btn-ghost"
               style={{
-                border: `1px solid #2a3140`,
+                border: `1px solid ${C.borderBtn}`,
                 cursor: "pointer",
                 fontSize: 12,
-                fontWeight: 600,
-                color: C.text2,
+                fontWeight: 500,
+                color: C.ink2,
                 background: C.panelAlt,
                 padding: "8px 12px",
-                borderRadius: 8,
+                borderRadius: 0,
                 whiteSpace: "nowrap",
+                transition: "border-color .15s, color .15s",
               }}
             >
               Export plan
@@ -291,7 +292,7 @@ export function AnalysisView({
               <div style={{ fontSize: 9, color: C.faint, fontFamily: FONT.mono, letterSpacing: ".08em" }}>
                 CONFIDENCE
               </div>
-              <div style={{ fontSize: 18, fontWeight: 700, color: C.green, fontFamily: FONT.mono, lineHeight: 1.1 }}>
+              <div style={{ fontSize: 18, fontWeight: 700, color: C.ink, fontFamily: FONT.mono, lineHeight: 1.1 }}>
                 {plan.confidence}
               </div>
             </div>
@@ -309,18 +310,16 @@ export function AnalysisView({
                   gap: 12,
                   background: C.panelAlt,
                   border: `1px solid ${C.border}`,
-                  borderRadius: 9,
+                  borderRadius: 0,
                   padding: "12px 15px",
                   flexWrap: "wrap",
                 }}
               >
                 <Label color={C.muted}>TRIAGE</Label>
-                <span style={{ fontSize: 12.5, color: C.text2, fontFamily: FONT.mono }}>{plan.triage}</span>
+                <span style={{ fontSize: 12.5, color: C.ink2, fontFamily: FONT.mono }}>{plan.triage}</span>
                 <span style={{ flex: 1 }} />
                 {plan.triage_sources.map((s) => (
-                  <SrcChip key={s.label} color={s.color}>
-                    {s.label}
-                  </SrcChip>
+                  <SrcChip key={s.label}>{s.label}</SrcChip>
                 ))}
               </div>
             )}
@@ -331,23 +330,19 @@ export function AnalysisView({
                 className="il-fade"
                 style={{
                   gridColumn: "1 / -1",
-                  background: "rgba(251,90,60,.06)",
-                  border: "1px solid rgba(251,90,60,.22)",
-                  borderLeft: `3px solid ${C.orangeDeep}`,
-                  borderRadius: 9,
+                  background: C.panelAlt,
+                  border: `1px solid ${C.border}`,
+                  borderLeft: `2px solid ${C.red}`,
+                  borderRadius: 0,
                   padding: "14px 16px",
                 }}
               >
-                <Label color={C.orangeDeep}>MOST LIKELY ROOT CAUSE</Label>
-                <div style={{ fontSize: 14, lineHeight: 1.55, color: C.textHi, marginTop: 7 }}>{plan.root_cause}</div>
+                <Label color={C.red}>MOST LIKELY ROOT CAUSE</Label>
+                <div style={{ fontSize: 14, lineHeight: 1.55, color: C.ink, marginTop: 8 }}>{plan.root_cause}</div>
                 <div style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 12, flexWrap: "wrap" }}>
-                  <span style={{ fontSize: 9, color: "#7a8294", fontFamily: FONT.mono }}>
-                    synthesized by Commander from
-                  </span>
+                  <span style={{ fontSize: 9, color: C.faint, fontFamily: FONT.mono }}>synthesized by Commander from</span>
                   {plan.root_sources.map((s) => (
-                    <SrcChip key={s.label} color={s.color}>
-                      {s.label}
-                    </SrcChip>
+                    <SrcChip key={s.label}>{s.label}</SrcChip>
                   ))}
                 </div>
               </div>
@@ -359,22 +354,21 @@ export function AnalysisView({
                 className="il-fade"
                 style={{
                   gridColumn: "1 / -1",
-                  background: "rgba(245,180,84,.06)",
-                  border: "1px solid rgba(245,180,84,.22)",
-                  borderLeft: `3px solid ${C.amber}`,
-                  borderRadius: 9,
-                  padding: "12px 15px",
+                  background: C.panelAlt,
+                  border: `1px solid ${C.border}`,
+                  borderRadius: 0,
+                  padding: "13px 16px",
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 9 }}>
-                  <Label color={C.amber}>DISAGREEMENTS / OPEN QUESTIONS</Label>
+                <div style={{ marginBottom: 10 }}>
+                  <Label color={C.muted}>DISAGREEMENTS / OPEN QUESTIONS</Label>
                 </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {openQuestions.map((q, i) => (
                     <div key={i} style={{ display: "flex", alignItems: "center", gap: 9 }}>
-                      <span style={{ color: C.amber, fontFamily: FONT.mono, fontSize: 11, flex: "none" }}>?</span>
-                      <span style={{ flex: 1, fontSize: 12.5, color: C.text2, lineHeight: 1.4 }}>{q.text}</span>
-                      {q.src && <SrcChip color={q.srcColor || C.amber}>{q.src}</SrcChip>}
+                      <span style={{ color: C.muted, fontFamily: FONT.mono, fontSize: 11, flex: "none" }}>?</span>
+                      <span style={{ flex: 1, fontSize: 12.5, color: C.ink2, lineHeight: 1.45 }}>{q.text}</span>
+                      {q.src && <SrcChip>{q.src}</SrcChip>}
                     </div>
                   ))}
                 </div>
@@ -385,17 +379,16 @@ export function AnalysisView({
             {revealStep >= 3 && (
               <div
                 className="il-fade"
-                style={{ background: C.panelAlt, border: `1px solid ${C.border}`, borderRadius: 9, padding: "14px 16px" }}
+                style={{ background: C.panelAlt, border: `1px solid ${C.border}`, borderRadius: 0, padding: "14px 16px" }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 11 }}>
-                  <Label color={C.amber}>BLAST RADIUS</Label>
+                <div style={{ marginBottom: 11 }}>
+                  <Label color={C.muted}>BLAST RADIUS</Label>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
                   {plan.blast.map((b, i) => (
                     <div key={i} style={{ display: "flex", alignItems: "center", gap: 9 }}>
-                      <span style={{ width: 6, height: 6, borderRadius: "50%", background: b.color, flex: "none" }} />
-                      <span style={{ flex: 1, fontSize: 12.5, color: C.text2 }}>{b.text}</span>
-                      {b.src && <SrcChip color={b.srcColor || C.amber}>{b.src}</SrcChip>}
+                      <span style={{ width: 5, height: 5, borderRadius: "50%", background: b.color, flex: "none" }} />
+                      <span style={{ flex: 1, fontSize: 12.5, color: C.ink2 }}>{b.text}</span>
                     </div>
                   ))}
                 </div>
@@ -406,9 +399,9 @@ export function AnalysisView({
             {revealStep >= 4 && (
               <div
                 className="il-fade"
-                style={{ background: C.panelAlt, border: `1px solid ${C.border}`, borderRadius: 9, padding: "14px 16px" }}
+                style={{ background: C.panelAlt, border: `1px solid ${C.border}`, borderRadius: 0, padding: "14px 16px" }}
               >
-                <Label color={C.green}>SUGGESTED FIX</Label>
+                <Label color={C.muted}>SUGGESTED FIX</Label>
                 <div style={{ display: "flex", flexDirection: "column", gap: 9, marginTop: 11 }}>
                   {plan.fix_steps.map((s) => (
                     <div key={s.n} style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -416,9 +409,10 @@ export function AnalysisView({
                         style={{
                           width: 18,
                           height: 18,
-                          borderRadius: 5,
-                          background: "rgba(94,217,154,.13)",
-                          color: C.green,
+                          borderRadius: 0,
+                          background: "#16181d",
+                          border: `1px solid ${C.chipBorder}`,
+                          color: C.ink2,
                           fontFamily: FONT.mono,
                           fontSize: 10,
                           fontWeight: 600,
@@ -430,8 +424,8 @@ export function AnalysisView({
                       >
                         {s.n}
                       </span>
-                      <span style={{ flex: 1, fontSize: 12.5, color: C.text2, lineHeight: 1.4 }}>{s.text}</span>
-                      <SrcChip color={s.srcColor}>{s.src}</SrcChip>
+                      <span style={{ flex: 1, fontSize: 12.5, color: C.ink2, lineHeight: 1.4 }}>{s.text}</span>
+                      <SrcChip>{s.src}</SrcChip>
                     </div>
                   ))}
                 </div>
@@ -444,27 +438,27 @@ export function AnalysisView({
                 className="il-fade"
                 style={{
                   gridColumn: "1 / -1",
-                  background: C.bg,
+                  background: C.inset,
                   border: `1px solid ${C.border}`,
-                  borderRadius: 9,
+                  borderRadius: 0,
                   padding: "14px 16px",
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 11 }}>
-                  <Label color={C.blue}>COMMANDS / CHECKS TO RUN NEXT</Label>
+                <div style={{ marginBottom: 11 }}>
+                  <Label color={C.muted}>COMMANDS / CHECKS TO RUN NEXT</Label>
                 </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {plan.commands.map((c, i) => (
                     <div
                       key={i}
                       className="il-command-line"
-                      style={{ display: "flex", alignItems: "center", gap: 8, fontFamily: FONT.mono, fontSize: 12, color: C.text2 }}
+                      style={{ display: "flex", alignItems: "center", gap: 8, fontFamily: FONT.mono, fontSize: 12, color: C.ink2 }}
                     >
                       <span style={{ flex: 1, minWidth: 0 }}>
-                        <span style={{ color: C.green }}>$ </span>
+                        <span style={{ color: C.faint }}>$ </span>
                         {c.cmd}
                       </span>
-                      {c.src && <SrcChip color={c.srcColor || C.purple}>{c.src}</SrcChip>}
+                      {c.src && <SrcChip>{c.src}</SrcChip>}
                     </div>
                   ))}
                 </div>
@@ -475,12 +469,10 @@ export function AnalysisView({
             {revealStep >= 6 && (
               <div
                 className="il-fade"
-                style={{ background: C.panelAlt, border: `1px solid ${C.border}`, borderRadius: 9, padding: "14px 16px" }}
+                style={{ background: C.panelAlt, border: `1px solid ${C.border}`, borderRadius: 0, padding: "14px 16px" }}
               >
-                <Label color={C.blue}>CUSTOMER STATUS MESSAGE</Label>
-                <div style={{ fontSize: 12.5, color: C.text2, lineHeight: 1.55, marginTop: 10 }}>
-                  {plan.support_message}
-                </div>
+                <Label color={C.muted}>CUSTOMER STATUS MESSAGE</Label>
+                <div style={{ fontSize: 12.5, color: C.ink2, lineHeight: 1.55, marginTop: 10 }}>{plan.support_message}</div>
               </div>
             )}
 
@@ -488,13 +480,13 @@ export function AnalysisView({
             {revealStep >= 6 && (
               <div
                 className="il-fade"
-                style={{ background: C.panelAlt, border: `1px solid ${C.border}`, borderRadius: 9, padding: "14px 16px" }}
+                style={{ background: C.panelAlt, border: `1px solid ${C.border}`, borderRadius: 0, padding: "14px 16px" }}
               >
-                <Label color={C.purple}>POSTMORTEM OUTLINE</Label>
+                <Label color={C.muted}>POSTMORTEM OUTLINE</Label>
                 <div style={{ display: "flex", flexDirection: "column", gap: 7, marginTop: 10 }}>
                   {plan.postmortem_outline.map((p, i) => (
-                    <div key={i} style={{ display: "flex", gap: 8, fontSize: 12, color: C.muted2, lineHeight: 1.4 }}>
-                      <span style={{ color: C.purple, fontFamily: FONT.mono }}>›</span>
+                    <div key={i} style={{ display: "flex", gap: 8, fontSize: 12, color: C.muted, lineHeight: 1.4 }}>
+                      <span style={{ color: C.faint, fontFamily: FONT.mono, flex: "none" }}>›</span>
                       <span>{p}</span>
                     </div>
                   ))}
@@ -511,7 +503,7 @@ export function AnalysisView({
 function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM; elapsed: string }) {
   const modeText =
     run.mode === "live" ? "LIVE INFERENCE" : run.mode === "demo" ? "DEMO PLAYBACK" : "WAITING FOR FIRST TOKEN";
-  const modeColor = run.mode === "live" ? C.green : run.mode === "demo" ? C.amber : C.faint;
+  const modeColor = run.mode === "live" ? C.accent : run.mode === "demo" ? C.muted : C.faint;
   // Per-agent throughput qualifier: demo numbers are playback; live numbers are
   // "est" until the provider returns a usage chunk.
   const telemetryNote = run.mode === "demo" ? "playback" : run.tokensEstimated ? "est" : "";
@@ -542,26 +534,26 @@ function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM
       style={{
         background: C.panelAlt,
         border: `1px solid ${C.border2}`,
-        borderRadius: 11,
+        borderRadius: 0,
         padding: "13px 14px",
         marginBottom: 14,
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 11 }}>
-        <Label color={C.green}>RUN PROOF</Label>
+        <Label color={C.muted}>RUN PROOF</Label>
         <span style={{ fontSize: 10.5, color: C.faint, fontFamily: FONT.mono }}>{proofCaption}</span>
       </div>
 
-      <div className="il-proof-grid" style={{ display: "grid", gridTemplateColumns: "repeat(6,minmax(0,1fr))", gap: 8, marginBottom: 10 }}>
-        <ProofMetric label="MODEL" value={run.model || "pending"} color={C.text2} />
+      <div className="il-proof-grid" style={{ display: "grid", gridTemplateColumns: "repeat(6,minmax(0,1fr))", gap: 8, marginBottom: 8 }}>
+        <ProofMetric label="MODEL" value={run.model || "pending"} color={C.ink2} />
         <ProofMetric label="RUN MODE" value={modeText} color={modeColor} />
-        <ProofMetric label="FIRST TOKEN" value={firstTokenValue} color={run.mode === "demo" ? C.amber : C.green} />
-        <ProofMetric label="TOTAL RUNTIME" value={runtime} color={C.blue} />
-        <ProofMetric label="TOTAL TOKENS" value={totalTokens} color={C.green} />
+        <ProofMetric label="FIRST TOKEN" value={firstTokenValue} color={C.ink2} />
+        <ProofMetric label="TOTAL RUNTIME" value={runtime} color={C.ink2} />
+        <ProofMetric label="TOTAL TOKENS" value={totalTokens} color={C.ink2} />
         <ProofMetric
           label="BASELINE"
           value={run.baselineSimulated ? "GPU SIMULATED" : "LIVE PROVIDER"}
-          color={run.baselineSimulated ? C.amber : C.green}
+          color={run.baselineSimulated ? C.muted : C.ink2}
         />
       </div>
 
@@ -577,16 +569,16 @@ function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM
               style={{
                 minWidth: 0,
                 border: `1px solid ${C.border}`,
-                borderRadius: 8,
+                borderRadius: 0,
                 padding: "9px 10px",
-                background: C.bg,
+                background: C.inset,
               }}
             >
               <div
                 style={{
                   fontSize: 10.5,
-                  fontWeight: 700,
-                  color: a.accent,
+                  fontWeight: 600,
+                  color: C.ink2,
                   whiteSpace: "nowrap",
                   overflow: "hidden",
                   textOverflow: "ellipsis",
@@ -595,7 +587,7 @@ function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM
               >
                 {a.name}
               </div>
-              <div style={{ fontFamily: FONT.mono, fontSize: 10, color: C.text2, lineHeight: 1.55 }}>
+              <div style={{ fontFamily: FONT.mono, fontSize: 9.5, color: C.muted, lineHeight: 1.7 }}>
                 <div>latency {formatMs(a.latencyMs)}</div>
                 <div>first token {ttft || "pending"}</div>
                 <div>
@@ -620,7 +612,7 @@ function RunProofPanel({ agents, run, elapsed }: { agents: AgentVM[]; run: RunVM
 
 function ProofMetric({ label, value, color }: { label: string; value: string; color: string }) {
   return (
-    <div style={{ minWidth: 0, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 10px", background: C.bg }}>
+    <div style={{ minWidth: 0, border: `1px solid ${C.border}`, borderRadius: 0, padding: "8px 10px", background: C.inset }}>
       <div style={{ fontSize: 8.5, color: C.faint, fontFamily: FONT.mono, letterSpacing: ".08em", marginBottom: 5 }}>
         {label}
       </div>
@@ -629,7 +621,7 @@ function ProofMetric({ label, value, color }: { label: string; value: string; co
           fontSize: 11.5,
           color,
           fontFamily: FONT.mono,
-          fontWeight: 700,
+          fontWeight: 600,
           whiteSpace: "nowrap",
           overflow: "hidden",
           textOverflow: "ellipsis",
@@ -689,15 +681,16 @@ function formatSeconds(value: number): string {
 
 function AgentCard({ a }: { a: AgentVM }) {
   const live = a.status === "running";
-  const cardBorder = live ? `${a.accent}55` : a.status === "done" ? "#26303a" : C.border2;
+  const cardBorder = live ? C.accentBorder : a.status === "done" ? "#272a31" : "#1c1e23";
+  const dotColor = live ? C.accent : a.status === "done" ? C.ink2 : a.status === "error" ? C.red : C.faint;
   return (
     <div
       className="il-agent-card"
       style={{
         background: C.panel,
         border: `1px solid ${cardBorder}`,
-        borderRadius: 11,
-        padding: 14,
+        borderRadius: 0,
+        padding: 13,
         display: "flex",
         flexDirection: "column",
         gap: 11,
@@ -706,17 +699,15 @@ function AgentCard({ a }: { a: AgentVM }) {
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span
-          style={{ width: 8, height: 8, borderRadius: 2, background: a.accent, boxShadow: `0 0 8px ${a.accent}`, flex: "none" }}
-        />
+        <span style={{ width: 6, height: 6, borderRadius: "50%", background: dotColor, flex: "none" }} />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: ".03em", color: C.text, whiteSpace: "nowrap" }}>
+          <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: ".04em", color: C.ink, whiteSpace: "nowrap" }}>
             {a.name}
           </div>
           <div
             style={{
               fontSize: 9.5,
-              color: C.faint2,
+              color: C.faint,
               fontFamily: FONT.mono,
               marginTop: 2,
               whiteSpace: "nowrap",
@@ -729,22 +720,20 @@ function AgentCard({ a }: { a: AgentVM }) {
         </div>
       </div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <span
-          style={{ fontSize: 9, fontWeight: 700, letterSpacing: ".09em", fontFamily: FONT.mono, color: a.statusColor }}
-        >
+        <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: ".1em", fontFamily: FONT.mono, color: a.statusColor }}>
           {a.statusLabel}
         </span>
-        <span style={{ fontSize: 9.5, fontFamily: FONT.mono, color: C.green }}>
+        <span style={{ fontSize: 9.5, fontFamily: FONT.mono, color: C.muted }}>
           {live && a.tokps ? `${a.tokps.toLocaleString()} tok/s` : ""}
         </span>
       </div>
-      <div style={{ height: 3, background: "#1b1f29", borderRadius: 2, overflow: "hidden" }}>
+      <div style={{ height: 2, background: C.border, borderRadius: 0, overflow: "hidden" }}>
         <div
           style={{
             height: "100%",
             width: `${a.progressPct}%`,
-            background: a.accent,
-            borderRadius: 2,
+            background: C.accent,
+            borderRadius: 0,
             transition: "width .14s linear",
           }}
         />
@@ -771,7 +760,7 @@ function AgentCard({ a }: { a: AgentVM }) {
       {a.status === "done" && a.finding && (
         <div
           className="il-fade"
-          style={{ fontSize: 11, color: C.text2, borderLeft: `2px solid ${a.accent}`, paddingLeft: 9, lineHeight: 1.45 }}
+          style={{ fontSize: 11, color: C.ink2, borderLeft: `2px solid ${C.chipBorder}`, paddingLeft: 9, lineHeight: 1.45 }}
         >
           {a.finding}
         </div>
@@ -787,22 +776,22 @@ function AgentCard({ a }: { a: AgentVM }) {
 
 function Label({ color, children }: { color: string; children: React.ReactNode }) {
   return (
-    <span style={{ fontSize: 9, fontWeight: 700, letterSpacing: ".1em", fontFamily: FONT.mono, color, flex: "none" }}>
+    <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: ".12em", fontFamily: FONT.mono, color, flex: "none" }}>
       {children}
     </span>
   );
 }
-function SrcChip({ color, children }: { color: string; children: React.ReactNode }) {
+function SrcChip({ children }: { children: React.ReactNode }) {
   return (
     <span
       style={{
         fontSize: 8.5,
-        fontWeight: 700,
+        fontWeight: 600,
         letterSpacing: ".05em",
         fontFamily: FONT.mono,
-        color,
-        border: `1px solid ${color}`,
-        borderRadius: 4,
+        color: C.muted,
+        border: `1px solid ${C.chipBorder}`,
+        borderRadius: 0,
         padding: "1px 5px",
         flex: "none",
       }}

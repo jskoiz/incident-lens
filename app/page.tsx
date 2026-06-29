@@ -94,7 +94,8 @@ function emptyRun(): RunRec {
   };
 }
 
-const LINE_DONE = "#7fd6a0";
+// Stream-line styling: dim `›` faint, signal `!` ink2, done `✓` ink. Once the
+// agent card is done, every line settles to ink. No per-agent color.
 function deriveLines(text: string, done: boolean): AgentVM["lines"] {
   return text
     .split("\n")
@@ -102,23 +103,23 @@ function deriveLines(text: string, done: boolean): AgentVM["lines"] {
     .filter((l) => l && !/^FINDING:/i.test(l))
     .map((l) => {
       let prefix = "› ";
-      let color: string = C.muted2;
+      let color: string = C.faint;
       const head = l[0];
       let body = l;
       if (head === "✓") {
         prefix = "✓ ";
-        color = LINE_DONE;
+        color = C.ink;
         body = l.slice(1).trim();
       } else if (head === "!") {
         prefix = "! ";
-        color = "#e0a94e";
+        color = C.ink2;
         body = l.slice(1).trim();
       } else if (head === "›" || head === "-" || head === "•" || head === "*") {
         prefix = "› ";
-        color = "#6b7384";
+        color = C.faint;
         body = l.slice(1).trim();
       }
-      return { text: body, prefix, color: done ? LINE_DONE : color };
+      return { text: body, prefix, color: done ? C.ink : color };
     });
 }
 
@@ -142,13 +143,13 @@ function deriveAgentVM(id: AgentId, rec: AgentRec, now: number): AgentVM {
   }
 
   let statusLabel = "QUEUED";
-  let statusColor: string = C.faint2;
+  let statusColor: string = C.faint;
   if (rec.status === "running") {
     statusLabel = progressPct < 50 ? "SCANNING" : "ANALYZING";
-    statusColor = meta.accent;
+    statusColor = C.accent;
   } else if (rec.status === "done") {
     statusLabel = "DONE";
-    statusColor = C.green;
+    statusColor = C.ink2;
   } else if (rec.status === "error") {
     statusLabel = "ERROR";
     statusColor = C.red;
@@ -430,9 +431,9 @@ export default function Page() {
       className="il-app-shell"
       style={{
         minHeight: "100vh",
-        background: C.bgGrad,
+        background: C.bg,
         fontFamily: FONT.sans,
-        color: C.text,
+        color: C.ink,
         display: "flex",
         flexDirection: "column",
       }}
@@ -466,7 +467,7 @@ export default function Page() {
               style={{
                 background: C.panel,
                 border: `1px solid ${C.border2}`,
-                borderRadius: 12,
+                borderRadius: 0,
                 padding: 18,
                 color: C.muted,
                 fontFamily: FONT.mono,
@@ -510,7 +511,7 @@ export default function Page() {
           justifyContent: "space-between",
           fontFamily: FONT.mono,
           fontSize: 10.5,
-          color: C.faint3,
+          color: C.faint2,
         }}
       >
         <span>Incident Lens · multi-agent swarm</span>

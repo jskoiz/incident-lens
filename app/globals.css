@@ -10,8 +10,8 @@ body {
   padding: 0;
   width: 100%;
   overflow-x: clip;
-  background: #0a0c10;
-  color: #e7eaf0;
+  background: #0b0c0e;
+  color: #e7e9ed;
   font-family: var(--font-plex-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 img,
@@ -104,17 +104,15 @@ button {
   0%,
   100% {
     opacity: 1;
-    transform: scale(1);
   }
   50% {
-    opacity: 0.4;
-    transform: scale(0.82);
+    opacity: 0.3;
   }
 }
 @keyframes ilFade {
   from {
     opacity: 0;
-    transform: translateY(5px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -137,19 +135,18 @@ button {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #262c38;
-  border-radius: 5px;
+  background: #23262d;
+  border-radius: 0;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #323a48;
+  background: #2d313a;
 }
 .il-btn-primary:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 22px rgba(251, 90, 60, 0.42) !important;
+  background: #929bf3 !important;
 }
 .il-btn-ghost:hover {
-  border-color: #3a4350 !important;
-  color: #fff !important;
+  border-color: #33373f !important;
+  color: #e7e9ed !important;
 }
 
 @media (max-width: 1050px) {
@@ -175,14 +172,17 @@ button {
     padding: 18px 16px 32px;
   }
   .il-intake-grid,
-  .il-sample-selector,
   .il-speed-grid,
   .il-commander-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .il-sample-selector select {
-    min-width: 0 !important;
+  .il-sample-selector [role="group"] {
     width: 100%;
+    flex-wrap: wrap;
+  }
+  .il-sample-selector [role="group"] button {
+    flex: 1 1 auto;
+    min-width: 0;
   }
   .il-proof-grid,
   .il-agent-proof-grid {

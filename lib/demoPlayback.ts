@@ -9,44 +9,44 @@ export const DEMO_COMMANDER_PLAN: CommanderPlan = {
   triage:
     "SEV-1 · Checkout degraded · started 14:32 UTC · 4 services touched · 12.4k carts at risk",
   triage_sources: [
-    { label: "VISION", color: C.blue },
-    { label: "RISK", color: C.red },
+    { label: "VISION", color: C.muted },
+    { label: "RISK", color: C.muted },
   ],
   root_cause:
     "Redis connection-pool exhaustion in payment-service, introduced by deploy abc123 (pool cap 50). Saturation triggered payment retries, which cascaded into p95 latency and 503s on /checkout.",
   root_sources: [
-    { label: "LOG", color: C.amber },
-    { label: "VISION", color: C.blue },
+    { label: "LOG", color: C.muted },
+    { label: "VISION", color: C.muted },
   ],
   open_questions: [
     {
       text: "Confirm whether deploy abc123 is still active before rollback; logs implicate it, but Commander should verify current rollout state.",
       src: "LOG",
-      srcColor: C.amber,
+      srcColor: C.muted,
     },
     {
       text: "Runbook mitigation raises the Redis pool cap, but live queue depth should be checked before draining retries.",
       src: "RUNBOOK",
-      srcColor: C.purple,
+      srcColor: C.muted,
     },
   ],
   blast: [
-    { text: "Checkout & payments — all regions", color: C.red, src: "RISK", srcColor: C.red },
-    { text: "~12,400 active carts impacted", color: C.amber, src: "RISK", srcColor: C.red },
-    { text: "~$48k / hr revenue at risk", color: C.amber, src: "RISK", srcColor: C.red },
-    { text: "No data loss · no security exposure", color: C.green, src: "RISK", srcColor: C.red },
+    { text: "Checkout & payments — all regions", color: C.red, src: "RISK", srcColor: C.muted },
+    { text: "~12,400 active carts impacted", color: C.faint, src: "RISK", srcColor: C.muted },
+    { text: "~$48k / hr revenue at risk", color: C.red, src: "RISK", srcColor: C.muted },
+    { text: "No data loss · no security exposure", color: C.faint, src: "RISK", srcColor: C.muted },
   ],
   fix_steps: [
-    { n: "1", text: "Roll back deploy abc123", src: "LOG", srcColor: C.amber },
-    { n: "2", text: "Raise Redis pool cap 50 → 200", src: "LOG", srcColor: C.amber },
-    { n: "3", text: "Drain stuck payment retry queue", src: "RUNBOOK", srcColor: C.purple },
-    { n: "4", text: "Notify #support + post status-page update", src: "RISK", srcColor: C.red },
+    { n: "1", text: "Roll back deploy abc123", src: "LOG", srcColor: C.muted },
+    { n: "2", text: "Raise Redis pool cap 50 → 200", src: "LOG", srcColor: C.muted },
+    { n: "3", text: "Drain stuck payment retry queue", src: "RUNBOOK", srcColor: C.muted },
+    { n: "4", text: "Notify #support + post status-page update", src: "RISK", srcColor: C.muted },
   ],
   commands: [
-    { cmd: "kubectl rollout undo deploy/payment-service", src: "LOG", srcColor: C.amber },
-    { cmd: "redis-cli CONFIG SET maxclients 200", src: "RUNBOOK", srcColor: C.purple },
-    { cmd: "redis-cli INFO clients | grep connected_clients", src: "RUNBOOK", srcColor: C.purple },
-    { cmd: "kubectl exec queue-worker -- drain --queue payments", src: "RUNBOOK", srcColor: C.purple },
+    { cmd: "kubectl rollout undo deploy/payment-service", src: "LOG", srcColor: C.muted },
+    { cmd: "redis-cli CONFIG SET maxclients 200", src: "RUNBOOK", srcColor: C.muted },
+    { cmd: "redis-cli INFO clients | grep connected_clients", src: "RUNBOOK", srcColor: C.muted },
+    { cmd: "kubectl exec queue-worker -- drain --queue payments", src: "RUNBOOK", srcColor: C.muted },
   ],
   support_message:
     "We're aware some checkouts are failing and are actively rolling back a recent change. No payment data was lost and you have not been charged for failed attempts. We'll confirm here as soon as checkout is fully restored.",
@@ -78,28 +78,55 @@ function hasService(packet: IncidentPacket, pattern: RegExp): boolean {
 }
 
 function commandSuggestions(packet: IncidentPacket): CommanderPlan["commands"] {
+  if (hasService(packet, /auth|oauth|sso|postgres|mobile-auth/i)) {
+    return [
+      { cmd: "SELECT now()-pg_last_xact_replay_timestamp() AS replica_lag;", src: "RUNBOOK", srcColor: C.muted },
+      { cmd: "kubectl get deploy auth-service -o wide", src: "RUNBOOK", srcColor: C.muted },
+      { cmd: "featurectl disable auth.readReplicaRouting --scope all-tenants", src: "RUNBOOK", srcColor: C.muted },
+      { cmd: "kubectl logs deploy/auth-service --since=20m | grep -E 'replica lag|token_exchange|504'", src: "LOG", srcColor: C.muted },
+    ];
+  }
+
   if (hasService(packet, /api-gateway|edge-proxy|cert-manager|cdn|webhook/i)) {
     return [
-      { cmd: "openssl s_client -connect api.example.invalid:443 -servername api.example.invalid </dev/null | openssl x509 -noout -dates", src: "RUNBOOK", srcColor: C.purple },
-      { cmd: "kubectl describe certificate api-gateway-prod", src: "RUNBOOK", srcColor: C.purple },
-      { cmd: "kubectl get ingress api-gateway -o yaml | grep -A3 tls", src: "RUNBOOK", srcColor: C.purple },
-      { cmd: "kubectl rollout restart deploy/edge-proxy", src: "RUNBOOK", srcColor: C.purple },
+      { cmd: "openssl s_client -connect api.example.invalid:443 -servername api.example.invalid </dev/null | openssl x509 -noout -dates", src: "RUNBOOK", srcColor: C.muted},
+      { cmd: "kubectl describe certificate api-gateway-prod", src: "RUNBOOK", srcColor: C.muted},
+      { cmd: "kubectl get ingress api-gateway -o yaml | grep -A3 tls", src: "RUNBOOK", srcColor: C.muted},
+      { cmd: "kubectl rollout restart deploy/edge-proxy", src: "RUNBOOK", srcColor: C.muted},
     ];
   }
 
   if (hasService(packet, /checkout|payment|redis|worker/i)) {
     return [
-      { cmd: "kubectl rollout undo deploy/payment-service", src: "LOG", srcColor: C.amber },
-      { cmd: "redis-cli CONFIG SET maxclients 200", src: "RUNBOOK", srcColor: C.purple },
-      { cmd: "redis-cli INFO clients | grep connected_clients", src: "RUNBOOK", srcColor: C.purple },
-      { cmd: "kubectl exec queue-worker -- drain --queue payments", src: "RUNBOOK", srcColor: C.purple },
+      { cmd: "kubectl rollout undo deploy/payment-service", src: "LOG", srcColor: C.muted},
+      { cmd: "redis-cli CONFIG SET maxclients 200", src: "RUNBOOK", srcColor: C.muted},
+      { cmd: "redis-cli INFO clients | grep connected_clients", src: "RUNBOOK", srcColor: C.muted},
+      { cmd: "kubectl exec queue-worker -- drain --queue payments", src: "RUNBOOK", srcColor: C.muted},
+    ];
+  }
+
+  if (hasService(packet, /search|indexer|catalog|products-index|storefront/i)) {
+    return [
+      { cmd: "kafka-consumer-groups --describe --group search-indexer --bootstrap-server kafka:9092", src: "RUNBOOK", srcColor: C.muted },
+      { cmd: "curl -s search-admin/_cat/indices/products*?v", src: "RUNBOOK", srcColor: C.muted },
+      { cmd: "kubectl logs deploy/search-indexer --since=20m | grep -E 'mapping_exception|dead-letter|schema=v42'", src: "LOG", srcColor: C.muted },
+      { cmd: "featurectl pause search.schema.v42 --scope marketplace", src: "RUNBOOK", srcColor: C.muted },
+    ];
+  }
+
+  if (hasService(packet, /analytics|warehouse|dbt|orders-ingestion|revenue-dashboard|reverse-etl/i)) {
+    return [
+      { cmd: "show queries in warehouse ANALYTICS_XS;", src: "RUNBOOK", srcColor: C.muted },
+      { cmd: "warehousectl pause-backfill bf-2044", src: "RUNBOOK", srcColor: C.muted },
+      { cmd: "warehousectl scale ANALYTICS_XS --size ANALYTICS_M --ttl 2h", src: "RUNBOOK", srcColor: C.muted },
+      { cmd: "dbt run --select fact_orders_incremental+", src: "RUNBOOK", srcColor: C.muted },
     ];
   }
 
   return [
-    { cmd: "kubectl get deploy -A | grep -E '<affected-service>'", src: "RUNBOOK", srcColor: C.purple },
-    { cmd: "kubectl logs deploy/<affected-service> --since=30m | tail -80", src: "LOG", srcColor: C.amber },
-    { cmd: "kubectl get events --sort-by=.lastTimestamp | tail -40", src: "LOG", srcColor: C.amber },
+    { cmd: "kubectl get deploy -A | grep -E '<affected-service>'", src: "RUNBOOK", srcColor: C.muted},
+    { cmd: "kubectl logs deploy/<affected-service> --since=30m | tail -80", src: "LOG", srcColor: C.muted},
+    { cmd: "kubectl get events --sort-by=.lastTimestamp | tail -40", src: "LOG", srcColor: C.muted},
   ];
 }
 
@@ -165,37 +192,37 @@ export function buildDemoCommanderPlan(packet: IncidentPacket): CommanderPlan {
     confidence: "demo",
     triage: `${packet.severity} · ${packet.title} · opened ${started} · ${packet.services.length} services in packet`,
     triage_sources: [
-      { label: "LOG", color: C.amber },
+      { label: "LOG", color: C.muted },
       { label: "RISK", color: C.red },
     ],
     root_cause: `Demo playback used the edited packet. The strongest supplied log signal is: ${signal}`,
     root_sources: [
-      { label: "LOG", color: C.amber },
-      { label: "RUNBOOK", color: C.purple },
+      { label: "LOG", color: C.muted },
+      { label: "RUNBOOK", color: C.muted },
     ],
     open_questions: [
       {
         text: "Demo playback cannot inspect screenshot pixels live; switch to live Cerebras mode before treating visual chart values as direct evidence.",
         src: "VISION",
-        srcColor: C.blue,
+        srcColor: C.muted,
       },
       {
         text: "Confirm the primary log signal and runbook mitigation refer to the same active service revision before executing rollback.",
         src: "LOG",
-        srcColor: C.amber,
+        srcColor: C.muted,
       },
     ],
     blast: [
-      { text: `${packet.services.length} listed services: ${packet.services.join(", ") || "none"}`, color: C.amber, src: "RISK", srcColor: C.red },
-      { text: noteText.slice(0, 120) + (noteText.length > 120 ? "..." : ""), color: C.red, src: "RISK", srcColor: C.red },
-      { text: "Image kept in-memory as a data URL for Vision Agent input", color: C.blue, src: "VISION", srcColor: C.blue },
-      { text: "Playback mode is deterministic; live mode performs model analysis", color: C.green },
+      { text: `${packet.services.length} listed services: ${packet.services.join(", ") || "none"}`, color: C.faint, src: "RISK", srcColor: C.muted },
+      { text: noteText.slice(0, 120) + (noteText.length > 120 ? "..." : ""), color: C.red, src: "RISK", srcColor: C.muted },
+      { text: "Image kept in-memory as a data URL for Vision Agent input", color: C.faint, src: "VISION", srcColor: C.muted },
+      { text: "Playback mode is deterministic; live mode performs model analysis", color: C.faint },
     ],
     fix_steps: [
-      { n: "1", text: runbookSignal, src: "RUNBOOK", srcColor: C.purple },
-      { n: "2", text: "Verify the primary log signal against the active deploy and affected service.", src: "LOG", srcColor: C.amber },
-      { n: "3", text: "Send a customer/support update using the supplied note context.", src: "RISK", srcColor: C.red },
-      { n: "4", text: "Switch to live Cerebras inference for pixel-level screenshot analysis.", src: "VISION", srcColor: C.blue },
+      { n: "1", text: runbookSignal, src: "RUNBOOK", srcColor: C.muted},
+      { n: "2", text: "Verify the primary log signal against the active deploy and affected service.", src: "LOG", srcColor: C.muted},
+      { n: "3", text: "Send a customer/support update using the supplied note context.", src: "RISK", srcColor: C.muted },
+      { n: "4", text: "Switch to live Cerebras inference for pixel-level screenshot analysis.", src: "VISION", srcColor: C.muted },
     ],
     commands: [
       ...commandSuggestions(packet),

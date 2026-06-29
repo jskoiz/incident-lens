@@ -1,43 +1,40 @@
-// Design tokens ported verbatim from the Incident Lens.dc.html design.
+// Design tokens for the understated dark "operational console" redesign.
+// Flat surfaces separated by hairline borders. One indigo accent for all
+// interactive state; severity red used sparingly. No gradients, no glows.
 
 export const C = {
-  bg: "#0a0c10",
-  bgGrad: "radial-gradient(1200px 600px at 80% -10%, #11151f 0%, #0a0c10 55%)",
-  panel: "#11141b",
-  panelAlt: "#0e1118",
-  ink: "#0a0c10",
-  border: "#1a1f29",
-  border2: "#1e232e",
-  border3: "#232a36",
-  text: "#e7eaf0",
-  textHi: "#f0f2f6",
-  text2: "#cdd3df",
-  muted: "#8a92a2",
-  muted2: "#a9b1c0",
-  faint: "#5c6473",
-  faint2: "#565e6d",
-  faint3: "#454c5a",
-  faint4: "#3d4452",
-  // accents
-  orange: "#ff7a45",
-  orangeDeep: "#fb5a3c",
-  green: "#5ed99a",
-  blue: "#5bc8f5",
-  amber: "#f5b454",
-  purple: "#b38cf0",
-  red: "#fb6a5a",
+  // surfaces
+  bg: "#0b0c0e", // page background (also deepest inset: logs, commands)
+  headerBg: "#0c0d10", // sticky top bar
+  panel: "#121317", // cards, banner, vision panel, commander card, cerebras card
+  panelAlt: "#0e0f12", // inset surfaces on a panel (ingest rows, plan sub-cards, run proof)
+  inset: "#0b0c0e", // code/log/command blocks
+
+  // hairline borders (borders do all the work)
+  border: "#1b1d22", // default hairline (inset blocks, ingest rows, plan sub-cards)
+  border2: "#1d1f25", // panel borders, top bar divider, footer divider
+  borderEmph: "#232730", // commander card + cerebras card border
+  borderBtn: "#262931", // ghost button border
+  chipBorder: "#2a2d34", // neutral chips, tag pills, fix-step number box
+
+  // ink
+  ink: "#e7e9ed", // primary text
+  ink2: "#b4b9c2", // secondary text, "done" state, metric values
+  muted: "#868d97", // tertiary text, section labels, source chips text
+  faint: "#5c626c", // labels, $ prefix, idle dots, ts column
+  faint2: "#41464e", // footer, deepest captions
+
+  // the ONE accent (indigo)
+  accent: "#7c87f0", // active tab/selector, primary CTA, online dot, running agent,
+  // all agent progress bars, vision-focus box, cerebras side accent, LIVE badge
+  accentHover: "#929bf3", // primary CTA hover
+  accentBorder: "rgba(124,135,240,.35)", // active/running agent card border
+
+  // severity red — used sparingly
+  red: "#df5a51", // SEV badge, root-cause left border, risk blast dots, log ERROR/5xx, incident pulse
 } as const;
 
 export const FONT = {
   sans: "var(--font-plex-sans), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
   mono: "var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace",
 } as const;
-
-// Per-agent accent colors (match design).
-export const AGENT_ACCENT: Record<string, string> = {
-  vision: C.blue,
-  log: C.amber,
-  runbook: C.purple,
-  risk: C.red,
-  commander: C.green,
-};

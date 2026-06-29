@@ -2,17 +2,20 @@ import { CommanderPlan, EvidenceRef, OpenQuestion } from "./types";
 import { C } from "./theme";
 import { DEMO_COMMANDER_PLAN } from "./demoPlayback";
 
+// Source attribution is rendered with neutral chips now (no per-agent color),
+// but the parser still tags which agents are valid sources.
 const SRC_COLOR: Record<string, string> = {
-  VISION: C.blue,
-  LOG: C.amber,
-  RUNBOOK: C.purple,
-  RISK: C.red,
+  VISION: C.muted,
+  LOG: C.muted,
+  RUNBOOK: C.muted,
+  RISK: C.muted,
 };
 
+// Blast dots are red only for risk rows ("bad" tone); everything else is faint.
 const TONE_COLOR: Record<string, string> = {
   bad: C.red,
-  warn: C.amber,
-  ok: C.green,
+  warn: C.faint,
+  ok: C.faint,
 };
 
 function refs(labels: unknown): EvidenceRef[] {
@@ -83,7 +86,7 @@ export function parseCommanderPlan(
       const src = String(b.src ?? "").toUpperCase();
       return {
         text: String(b.text ?? ""),
-        color: TONE_COLOR[String(b.tone)] || C.amber,
+        color: TONE_COLOR[String(b.tone)] || C.faint,
         ...(SRC_COLOR[src] ? { src, srcColor: SRC_COLOR[src] } : {}),
       };
     }).filter((b) => b.text),
@@ -94,7 +97,7 @@ export function parseCommanderPlan(
         n: String(i + 1),
         text: String(s.text ?? ""),
         src: SRC_COLOR[src] ? src : "LOG",
-        srcColor: SRC_COLOR[src] || C.amber,
+        srcColor: SRC_COLOR[src] || C.muted,
       };
     }).filter((s) => s.text),
     commands: cmdRaw.map((entry) => {

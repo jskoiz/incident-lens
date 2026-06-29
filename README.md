@@ -25,7 +25,7 @@ cp .env.example .env # add your CEREBRAS_API_KEY
 npm run dev          # http://localhost:3009
 ```
 
-Open the app, press **Run incident analysis**, and watch the swarm stream. The
+Open the app, choose a bundled incident, press **Run incident analysis**, and watch the swarm stream. The
 **Speed** tab replays the completed run: in live mode the Cerebras bars use the
 measured per-agent latencies from that run, while the GPU baseline is the only
 simulated side and is labeled that way.
@@ -36,6 +36,14 @@ excerpt, edit the runbook, and edit the support note before dispatching the
 swarm. The request body uses the same canonical
 `IncidentPacket` shape for bundled and user-provided evidence; screenshots are
 sent as in-memory `data_url` values and are not written to project files.
+
+Bundled incident packets:
+
+- Checkout payments outage: Redis pool saturation after a deploy.
+- API gateway TLS expiry: expired gateway certificate breaks public API handshakes.
+- Auth DB replica lag: read-replica lag causes login and SSO failures.
+- Search indexing backlog: schema deploy causes stale catalog search results.
+- Warehouse freshness breach: analytics backfill blocks revenue dashboard refresh.
 
 ### Live vs demo
 

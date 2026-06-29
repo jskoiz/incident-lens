@@ -30,6 +30,7 @@ const AGENT_LABEL: Record<string, string> = {
 const BASELINE_TOTAL_MS = 38600; // simulated slow-GPU full-report time
 const BASELINE_TOKPS = 95; // simulated baseline throughput
 const ANIM_MS = 3800; // real-time duration of the race animation
+const BASELINE_DONE = "#9aa0aa"; // neutral done-bar fill for the simulated baseline
 
 function segRows(t: number, segs: Seg[], doneColor: string, dimDone: boolean): RaceRow[] {
   return segs.map((s) => {
@@ -43,8 +44,8 @@ function segRows(t: number, segs: Seg[], doneColor: string, dimDone: boolean): R
       active,
       pending: !done && !active,
       pct: pct.toFixed(0) + "%",
-      barColor: done ? doneColor : "#39414f",
-      nameColor: done ? (dimDone ? C.muted2 : C.text) : active ? C.text2 : C.faint2,
+      barColor: done ? doneColor : "#2a2d34",
+      nameColor: done ? (dimDone ? C.muted : C.ink) : active ? C.ink2 : C.faint,
     };
   });
 }
@@ -136,16 +137,16 @@ export function SpeedView({
   // freezes; the simulated baseline runs out to ~38.6s.
   const t = (raceT / ANIM_MS) * baseTotal;
   const { segs: cerSegs, real: cerReal } = cerebrasSegs(agents, cerTotal);
-  const cerRows = segRows(t, cerSegs, C.orange, false);
+  const cerRows = segRows(t, cerSegs, C.accent, false);
   const cerDone = t >= cerTotal;
   const cerDoneN = cerRows.filter((r) => r.done).length;
-  const baseRows = segRows(t, baselineSegs(), C.green, true);
+  const baseRows = segRows(t, baselineSegs(), BASELINE_DONE, true);
   const baseDoneN = baseRows.filter((r) => r.done).length;
 
   const isLive = mode === "live";
   const isDemo = mode === "demo";
   const modeLabel = isLive ? "LIVE INFERENCE" : isDemo ? "DEMO PLAYBACK" : "NO RUN YET";
-  const modeColor = isLive ? C.green : isDemo ? C.amber : C.faint;
+  const modeColor = isLive ? C.accent : isDemo ? C.muted : C.faint;
   const speedTitle = isLive
     ? "Live Cerebras run vs simulated GPU baseline"
     : isDemo
@@ -154,7 +155,7 @@ export function SpeedView({
   const telemetrySource = isLive ? (tokensEstimated ? "estimated" : "measured") : isDemo ? "playback" : "pending";
   const speedNote = isDemo ? "playback" : tokensEstimated ? "est" : "";
   const cerStatus = cerDone ? (isDemo ? "PLAYBACK READY" : "REPORT READY") : "REPLAYING";
-  const cerStatusColor = cerDone ? C.green : C.orange;
+  const cerStatusColor = cerDone ? C.ink2 : C.accent;
   const cerElapsed = (Math.min(t, cerTotal) / 1000).toFixed(1);
   const baseElapsed = (Math.min(t, baseTotal) / 1000).toFixed(1);
   const measuredTokps = totalTokens > 0 ? Math.max(1, Math.round(totalTokens / (cerTotal / 1000))) : 0;
@@ -173,37 +174,36 @@ export function SpeedView({
         <div style={{ minWidth: 0 }}>
           <div
             style={{
-              fontSize: 11,
+              fontSize: 10,
               fontWeight: 600,
               letterSpacing: ".14em",
               color: C.faint,
               fontFamily: FONT.mono,
-              marginBottom: 8,
+              marginBottom: 9,
             }}
           >
             DURING INCIDENTS, SECONDS MATTER
           </div>
-          <div style={{ fontSize: 23, fontWeight: 700, letterSpacing: "-.02em" }}>
-            {speedTitle}
-          </div>
-          <div style={{ fontSize: 12, color: C.muted2, marginTop: 7, lineHeight: 1.45 }}>
+          <div style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-.02em", color: C.ink }}>{speedTitle}</div>
+          <div style={{ fontSize: 12, color: C.muted, marginTop: 7, lineHeight: 1.45 }}>
             Cerebras side: <b style={{ color: modeColor }}>{modeLabel}</b> · GPU baseline:{" "}
-            <b style={{ color: C.amber }}>{baselineSimulated ? "SIMULATED ESTIMATE" : "LIVE PROVIDER"}</b>
+            <b style={{ color: C.muted }}>{baselineSimulated ? "SIMULATED ESTIMATE" : "LIVE PROVIDER"}</b>
           </div>
         </div>
         <button
           onClick={start}
           className="il-btn-ghost"
           style={{
-            border: "1px solid #2a3140",
+            border: `1px solid ${C.borderBtn}`,
             cursor: "pointer",
             fontSize: 12,
-            fontWeight: 600,
-            color: C.text2,
+            fontWeight: 500,
+            color: C.ink2,
             background: C.panel,
             padding: "9px 16px",
-            borderRadius: 8,
+            borderRadius: 0,
             flex: "none",
+            transition: "border-color .15s, color .15s",
           }}
         >
           ↻ Replay race
@@ -219,20 +219,20 @@ export function SpeedView({
           marginBottom: 14,
           background: C.panelAlt,
           border: `1px solid ${C.border2}`,
-          borderRadius: 11,
+          borderRadius: 0,
           padding: 11,
         }}
       >
-        <ProofCell label="MODEL" value={model || "pending"} color={C.text2} />
+        <ProofCell label="MODEL" value={model || "pending"} color={C.ink2} />
         <ProofCell label="RUN MODE" value={modeLabel} color={modeColor} />
-        <ProofCell label="FIRST TOKEN" value={firstTokenValue} color={isDemo ? C.amber : C.green} />
-        <ProofCell label="RUNTIME" value={`${(cerTotal / 1000).toFixed(1)}s ${telemetrySource}`} color={C.blue} />
+        <ProofCell label="FIRST TOKEN" value={firstTokenValue} color={C.ink2} />
+        <ProofCell label="RUNTIME" value={`${(cerTotal / 1000).toFixed(1)}s ${telemetrySource}`} color={C.ink2} />
         <ProofCell
           label="TOKENS"
           value={totalTokens ? `${totalTokens.toLocaleString()} output` : "pending"}
-          color={C.green}
+          color={C.ink2}
         />
-        <ProofCell label="BASELINE" value="GPU simulated" color={C.amber} />
+        <ProofCell label="BASELINE" value="GPU simulated" color={C.muted} />
       </div>
 
       <div className="il-speed-grid">
@@ -240,9 +240,10 @@ export function SpeedView({
         <div
           className="il-race-card"
           style={{
-            background: "linear-gradient(180deg,rgba(255,122,69,.08),rgba(255,122,69,0))",
-            border: "1px solid rgba(255,122,69,.30)",
-            borderRadius: 14,
+            background: C.panel,
+            border: `1px solid ${C.borderEmph}`,
+            borderLeft: `2px solid ${C.accent}`,
+            borderRadius: 0,
             padding: "18px 20px",
             display: "flex",
             flexDirection: "column",
@@ -250,32 +251,30 @@ export function SpeedView({
           }}
         >
           <div className="il-race-card-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-            <span style={{ fontSize: 14, fontWeight: 700 }}>
-              Gemma 4 31B · <span style={{ color: C.orange }}>Cerebras</span>{" "}
+            <span style={{ fontSize: 14, fontWeight: 600, color: C.ink }}>
+              Gemma 4 31B · <span style={{ color: C.accent }}>Cerebras</span>{" "}
               <span style={{ color: modeColor }}>({modeLabel.toLowerCase()})</span>
             </span>
             <StatusPill color={cerStatusColor}>{cerStatus}</StatusPill>
           </div>
-          <div className="il-race-metric" style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
-            <span style={{ fontFamily: FONT.mono, fontSize: 40, fontWeight: 700, color: C.orange, lineHeight: 1 }}>
+          <div className="il-race-metric" style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
+            <span style={{ fontFamily: FONT.mono, fontSize: 40, fontWeight: 700, color: C.ink, lineHeight: 1 }}>
               {cerElapsed}
-              <span style={{ fontSize: 18, color: "#8a5a44" }}>s</span>
+              <span style={{ fontSize: 18, color: C.faint }}>s</span>
             </span>
-            <span style={{ fontFamily: FONT.mono, fontSize: 12, color: C.green }}>
+            <span style={{ fontFamily: FONT.mono, fontSize: 12, color: C.muted }}>
               {cerTokps} tok/s {telemetrySource}
             </span>
-            <span style={{ fontFamily: FONT.mono, fontSize: 12, color: isDemo ? C.amber : C.green }}>
-              first token {firstTokenValue}
-            </span>
+            <span style={{ fontFamily: FONT.mono, fontSize: 12, color: C.muted }}>first token {firstTokenValue}</span>
           </div>
-          <RaceRows rows={cerRows} spinnerColor={C.orange} spinSpeed={0.7} />
+          <RaceRows rows={cerRows} spinnerColor={C.accent} checkColor={C.accent} pendingColor="#33373f" spinSpeed={0.7} />
           <div
             style={{
               fontSize: 11.5,
-              color: C.text2,
+              color: C.ink2,
               fontFamily: FONT.mono,
               paddingTop: 6,
-              borderTop: "1px solid rgba(255,122,69,.18)",
+              borderTop: `1px solid ${C.border2}`,
             }}
           >
             {cerDone
@@ -289,9 +288,9 @@ export function SpeedView({
         <div
           className="il-race-card"
           style={{
-            background: C.panel,
+            background: "#101116",
             border: `1px solid ${C.border2}`,
-            borderRadius: 14,
+            borderRadius: 0,
             padding: "18px 20px",
             display: "flex",
             flexDirection: "column",
@@ -299,17 +298,17 @@ export function SpeedView({
           }}
         >
           <div className="il-race-card-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-            <span style={{ fontSize: 14, fontWeight: 700, color: C.muted2 }}>Baseline · GPU provider estimate</span>
-            <StatusPill color={C.amber}>SIMULATED</StatusPill>
+            <span style={{ fontSize: 14, fontWeight: 600, color: C.muted }}>Baseline · GPU provider estimate</span>
+            <StatusPill color={C.muted}>SIMULATED</StatusPill>
           </div>
-          <div className="il-race-metric" style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
+          <div className="il-race-metric" style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
             <span style={{ fontFamily: FONT.mono, fontSize: 40, fontWeight: 700, color: C.muted, lineHeight: 1 }}>
               {baseElapsed}
               <span style={{ fontSize: 18, color: C.faint2 }}>s</span>
             </span>
-            <span style={{ fontFamily: FONT.mono, fontSize: 12, color: C.faint2 }}>{BASELINE_TOKPS} tok/s simulated</span>
+            <span style={{ fontFamily: FONT.mono, fontSize: 12, color: C.faint }}>{BASELINE_TOKPS} tok/s simulated</span>
           </div>
-          <RaceRows rows={baseRows} spinnerColor={C.muted} spinSpeed={1.1} />
+          <RaceRows rows={baseRows} spinnerColor={C.muted} checkColor={C.muted} pendingColor={C.borderBtn} spinSpeed={1.1} />
           <div
             style={{
               fontSize: 11.5,
@@ -339,16 +338,16 @@ export function SpeedView({
             style={{
               background: C.panelAlt,
               border: `1px solid ${C.border}`,
-              borderRadius: 8,
+              borderRadius: 0,
               padding: "8px 10px",
               minWidth: 0,
               fontFamily: FONT.mono,
               fontSize: 10,
-              color: C.muted2,
+              color: C.muted,
               lineHeight: 1.5,
             }}
           >
-            <div style={{ color: agent.accent, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            <div style={{ color: C.ink2, fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
               {agent.name}
             </div>
             <div>{agent.latencyMs ? `${(agent.latencyMs / 1000).toFixed(1)}s` : "latency pending"}</div>
@@ -361,8 +360,8 @@ export function SpeedView({
       </div>
 
       <div className="il-speed-summary" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 13, marginTop: 24 }}>
-        <div style={{ fontFamily: FONT.mono, fontSize: 32, fontWeight: 700, color: C.green }}>{multiple}×</div>
-        <div style={{ fontSize: 13, color: C.muted2, lineHeight: 1.45 }}>
+        <div style={{ fontFamily: FONT.mono, fontSize: 30, fontWeight: 700, color: C.ink }}>{multiple}×</div>
+        <div style={{ fontSize: 13, color: C.muted, lineHeight: 1.45 }}>
           faster to root cause + fix in this labeled comparison.
           <br />
           {isLive
@@ -370,13 +369,16 @@ export function SpeedView({
             : "Recorded demo playback is replayed against a simulated GPU baseline, not live inference."}
         </div>
       </div>
+      <div style={{ textAlign: "center", fontSize: 10, color: C.faint2, fontFamily: FONT.mono, marginTop: 14 }}>
+        Cerebras bars replay measured per-agent latency · GPU baseline is simulated for comparison
+      </div>
     </main>
   );
 }
 
 function ProofCell({ label, value, color }: { label: string; value: string; color: string }) {
   return (
-    <div style={{ minWidth: 0, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 10px", background: C.bg }}>
+    <div style={{ minWidth: 0, border: `1px solid ${C.border}`, borderRadius: 0, padding: "8px 10px", background: C.inset }}>
       <div style={{ fontSize: 8.5, color: C.faint, fontFamily: FONT.mono, letterSpacing: ".08em", marginBottom: 5 }}>
         {label}
       </div>
@@ -386,7 +388,7 @@ function ProofCell({ label, value, color }: { label: string; value: string; colo
           fontSize: 11.5,
           color,
           fontFamily: FONT.mono,
-          fontWeight: 700,
+          fontWeight: 600,
           whiteSpace: "nowrap",
           overflow: "hidden",
           textOverflow: "ellipsis",
@@ -418,20 +420,32 @@ function formatTtft(agent: AgentVM): string {
   return `first token ${formatMs(agent.ttftMs)} ${formatTtftSource(agent)}`;
 }
 
-function RaceRows({ rows, spinnerColor, spinSpeed }: { rows: RaceRow[]; spinnerColor: string; spinSpeed: number }) {
+function RaceRows({
+  rows,
+  spinnerColor,
+  checkColor,
+  pendingColor,
+  spinSpeed,
+}: {
+  rows: RaceRow[];
+  spinnerColor: string;
+  checkColor: string;
+  pendingColor: string;
+  spinSpeed: number;
+}) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingTop: 4 }}>
       {rows.map((row) => (
         <div key={row.name} style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
           <span style={{ width: 16, height: 16, display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
             {row.done ? (
-              <span style={{ color: C.green, fontSize: 13 }}>✓</span>
+              <span style={{ color: checkColor, fontSize: 12 }}>✓</span>
             ) : row.active ? (
               <span
                 style={{
                   width: 11,
                   height: 11,
-                  border: `2px solid ${spinnerColor}33`,
+                  border: `1.5px solid ${C.chipBorder}`,
                   borderTopColor: spinnerColor,
                   borderRadius: "50%",
                   display: "block",
@@ -439,13 +453,13 @@ function RaceRows({ rows, spinnerColor, spinSpeed }: { rows: RaceRow[]; spinnerC
                 }}
               />
             ) : (
-              <span style={{ width: 5, height: 5, borderRadius: "50%", background: "#2a3140" }} />
+              <span style={{ width: 5, height: 5, borderRadius: "50%", background: pendingColor }} />
             )}
           </span>
           <span style={{ fontSize: 12, color: row.nameColor, fontFamily: FONT.mono, width: 84, flex: "none" }}>
             {row.name}
           </span>
-          <span style={{ flex: 1, minWidth: 34, height: 4, background: C.panelAlt, borderRadius: 2, overflow: "hidden" }}>
+          <span style={{ flex: 1, minWidth: 34, height: 4, background: C.inset, borderRadius: 0, overflow: "hidden" }}>
             <span
               style={{ display: "block", height: "100%", width: row.pct, background: row.barColor, transition: "width .12s linear" }}
             />
@@ -461,12 +475,12 @@ function StatusPill({ color, children }: { color: string; children: React.ReactN
     <span
       style={{
         fontSize: 9,
-        fontWeight: 700,
-        letterSpacing: ".09em",
+        fontWeight: 600,
+        letterSpacing: ".08em",
         fontFamily: FONT.mono,
         color,
         border: "1px solid currentColor",
-        borderRadius: 5,
+        borderRadius: 0,
         padding: "3px 8px",
       }}
     >

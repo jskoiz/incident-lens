@@ -87,6 +87,7 @@ export function IntakeView({
   };
 
   const canRun = Boolean(screenshot?.data_url && log?.content.trim() && runbook?.content.trim() && note?.content.trim());
+  const summary = sampleIncidents.find((sample) => sample.id === selectedSampleId)?.summary ?? "Select a sample incident.";
 
   return (
     <main className="il-main il-main-intake">
@@ -97,21 +98,20 @@ export function IntakeView({
           display: "flex",
           alignItems: "center",
           gap: 14,
-          background: "linear-gradient(90deg,rgba(251,90,60,.10),rgba(251,90,60,0))",
-          border: "1px solid rgba(251,90,60,.25)",
-          borderRadius: 12,
+          background: C.panel,
+          border: `1px solid ${C.border2}`,
+          borderRadius: 0,
           padding: "15px 18px",
-          marginBottom: 22,
+          marginBottom: 18,
         }}
       >
         <span
           style={{
-            width: 10,
-            height: 10,
+            width: 8,
+            height: 8,
             borderRadius: "50%",
-            background: C.orangeDeep,
-            boxShadow: `0 0 10px ${C.orangeDeep}`,
-            animation: "ilPulse 1.4s infinite",
+            background: C.red,
+            animation: "ilPulse 1.6s infinite",
             flex: "none",
           }}
         />
@@ -120,20 +120,20 @@ export function IntakeView({
             <span
               style={{
                 fontSize: 10,
-                fontWeight: 700,
-                letterSpacing: ".06em",
+                fontWeight: 600,
+                letterSpacing: ".05em",
                 fontFamily: FONT.mono,
-                color: C.orangeDeep,
-                border: "1px solid rgba(251,90,60,.4)",
-                borderRadius: 5,
+                color: C.red,
+                border: "1px solid rgba(223,90,81,.35)",
+                borderRadius: 0,
                 padding: "2px 7px",
               }}
             >
               {incident.severity}
             </span>
-            <span style={{ fontSize: 15, fontWeight: 600, overflowWrap: "anywhere" }}>{incident.title}</span>
+            <span style={{ fontSize: 15, fontWeight: 600, color: C.ink, overflowWrap: "anywhere" }}>{incident.title}</span>
           </div>
-          <div className="il-wrap-anywhere" style={{ fontSize: 12, color: C.muted, marginTop: 4, fontFamily: FONT.mono }}>
+          <div className="il-wrap-anywhere" style={{ fontSize: 11.5, color: C.muted, marginTop: 5, fontFamily: FONT.mono }}>
             opened {hhmm} UTC · auto-paged from PagerDuty · {incident.services.length} services touched
           </div>
         </div>
@@ -143,62 +143,75 @@ export function IntakeView({
         </div>
       </div>
 
+      {/* sample selector */}
       <div
         className="il-sample-selector"
         style={{
-          display: "grid",
-          gridTemplateColumns: "minmax(0, 1fr) auto",
+          display: "flex",
           alignItems: "center",
           gap: 16,
+          flexWrap: "wrap",
           background: C.panelAlt,
           border: `1px solid ${C.border2}`,
-          borderRadius: 12,
+          borderRadius: 0,
           padding: "13px 16px",
-          marginBottom: 22,
+          marginBottom: 20,
         }}
       >
-        <div style={{ minWidth: 0 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
           <div
             style={{
-              fontSize: 10.5,
-              fontWeight: 700,
-              letterSpacing: ".08em",
+              fontSize: 10,
+              fontWeight: 600,
+              letterSpacing: ".12em",
               color: C.faint,
               fontFamily: FONT.mono,
             }}
           >
             BUNDLED INCIDENT PACKET
           </div>
-          <div className="il-wrap-anywhere" style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>
-            {sampleIncidents.find((sample) => sample.id === selectedSampleId)?.summary ?? "Select a sample incident."}
+          <div className="il-wrap-anywhere" style={{ fontSize: 12, color: C.muted, marginTop: 5 }}>
+            {summary}
           </div>
         </div>
-        <select
+        <div
+          role="group"
           aria-label="Select bundled incident packet"
-          value={selectedSampleId}
-          disabled={sampleLoading}
-          onChange={(event) => onSampleSelect(event.target.value as SampleIncidentId)}
           style={{
-            minWidth: 260,
-            maxWidth: "100%",
-            background: C.bg,
+            display: "flex",
+            gap: 2,
+            background: "#101116",
             border: `1px solid ${C.border2}`,
-            borderRadius: 8,
-            color: C.text2,
-            cursor: sampleLoading ? "wait" : "pointer",
-            fontFamily: FONT.mono,
-            fontSize: 11,
-            fontWeight: 600,
-            padding: "9px 10px",
-            outline: "none",
+            borderRadius: 0,
+            padding: 3,
+            flex: "none",
           }}
         >
-          {sampleIncidents.map((sample) => (
-            <option key={sample.id} value={sample.id}>
-              {sample.label}
-            </option>
-          ))}
-        </select>
+          {sampleIncidents.map((sample) => {
+            const on = sample.id === selectedSampleId;
+            return (
+              <button
+                key={sample.id}
+                onClick={() => onSampleSelect(sample.id)}
+                disabled={sampleLoading}
+                style={{
+                  border: "none",
+                  cursor: sampleLoading ? "wait" : "pointer",
+                  fontFamily: FONT.mono,
+                  fontSize: 11,
+                  fontWeight: 500,
+                  padding: "7px 12px",
+                  borderRadius: 0,
+                  background: on ? "#1e2027" : "transparent",
+                  color: on ? C.ink : "#7a808a",
+                  transition: "all .15s",
+                }}
+              >
+                {sample.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <SectionLabel>ATTACHED EVIDENCE</SectionLabel>
@@ -208,7 +221,7 @@ export function IntakeView({
         <Card>
           <Row>
             <CardTitle>Dashboard screenshot</CardTitle>
-            <Tag color={C.blue}>{screenshot?.mime_type ?? "image"}</Tag>
+            <Tag>{screenshot?.mime_type ?? "image"}</Tag>
           </Row>
           {screenshot ? (
             <div style={{ position: "relative", width: "100%", height: 168 }}>
@@ -223,7 +236,7 @@ export function IntakeView({
                   objectFit: "cover",
                   objectPosition: "top",
                   display: "block",
-                  borderRadius: 8,
+                  borderRadius: 0,
                   border: `1px solid ${C.border}`,
                 }}
               />
@@ -234,7 +247,7 @@ export function IntakeView({
                 height: 168,
                 display: "grid",
                 placeItems: "center",
-                borderRadius: 8,
+                borderRadius: 0,
                 border: `1px dashed ${C.border2}`,
                 color: C.faint,
                 fontFamily: FONT.mono,
@@ -245,20 +258,7 @@ export function IntakeView({
             </div>
           )}
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <label
-              className="il-btn-ghost"
-              style={{
-                border: `1px solid #2a3140`,
-                cursor: "pointer",
-                fontSize: 11,
-                fontWeight: 600,
-                color: C.text2,
-                background: C.panelAlt,
-                padding: "8px 11px",
-                borderRadius: 8,
-                fontFamily: FONT.mono,
-              }}
-            >
+            <label className="il-btn-ghost" style={ghostButtonStyle}>
               Upload image
               <input
                 aria-label="Upload incident screenshot"
@@ -277,28 +277,17 @@ export function IntakeView({
         {/* ingest summary */}
         <Card>
           <CardTitle>Ingested for this incident</CardTitle>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <SummaryRow label="screenshot / dashboard" count={screenshot ? "1" : "0"} color={C.blue} />
-            <SummaryRow label="log lines" count={String(logLines)} color={C.amber} />
-            <SummaryRow label="runbook lines" count={String(runbookLines)} color={C.purple} />
-            <SummaryRow label="support note chars" count={String(noteChars)} color={C.green} />
+          <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+            <SummaryRow label="screenshot / dashboard" count={screenshot ? "1" : "0"} />
+            <SummaryRow label="log lines" count={String(logLines)} />
+            <SummaryRow label="runbook lines" count={String(runbookLines)} />
+            <SummaryRow label="support note chars" count={String(noteChars)} />
           </div>
           <button
             onClick={onResetSample}
             className="il-btn-ghost"
             disabled={sampleLoading}
-            style={{
-              border: `1px solid #2a3140`,
-              cursor: sampleLoading ? "wait" : "pointer",
-              fontSize: 11,
-              fontWeight: 600,
-              color: C.text2,
-              background: C.panelAlt,
-              padding: "9px 12px",
-              borderRadius: 8,
-              fontFamily: FONT.mono,
-              opacity: sampleLoading ? 0.7 : 1,
-            }}
+            style={{ ...ghostButtonStyle, opacity: sampleLoading ? 0.7 : 1 }}
           >
             {sampleLoading ? "Loading bundled sample..." : "Reload bundled sample"}
           </button>
@@ -309,27 +298,14 @@ export function IntakeView({
         <Card>
           <Row>
             <CardTitle>{log?.label ?? "Log evidence"}</CardTitle>
-            <Tag color={C.amber}>{logLines} lines</Tag>
+            <Tag>{logLines} lines</Tag>
           </Row>
           <textarea
             aria-label="Log evidence"
             className="il-wrap-anywhere"
             value={log?.content ?? ""}
             onChange={(event) => updateLog(event.target.value)}
-            style={{
-              background: C.bg,
-              border: `1px solid ${C.border}`,
-              borderRadius: 8,
-              padding: 11,
-              fontFamily: FONT.mono,
-              fontSize: 10.5,
-              lineHeight: 1.7,
-              overflow: "auto",
-              color: C.muted,
-              resize: "vertical",
-              minHeight: 154,
-              outline: "none",
-            }}
+            style={{ ...evidenceTextareaStyle, fontSize: 10.5, lineHeight: 1.75 }}
           />
         </Card>
 
@@ -337,26 +313,13 @@ export function IntakeView({
         <Card>
           <Row>
             <CardTitle>{runbook?.label ?? "Runbook snippet"}</CardTitle>
-            <Tag color={C.purple}>{runbookLines} lines</Tag>
+            <Tag>{runbookLines} lines</Tag>
           </Row>
           <textarea
             aria-label="Runbook evidence"
             value={runbook?.content ?? ""}
             onChange={(event) => updateRunbook(event.target.value)}
-            style={{
-              background: C.bg,
-              border: `1px solid ${C.border}`,
-              borderRadius: 8,
-              padding: 11,
-              fontFamily: FONT.mono,
-              fontSize: 11,
-              lineHeight: 1.65,
-              overflow: "auto",
-              color: C.muted2,
-              resize: "vertical",
-              minHeight: 154,
-              outline: "none",
-            }}
+            style={{ ...evidenceTextareaStyle, fontSize: 11, lineHeight: 1.65 }}
           />
         </Card>
 
@@ -364,26 +327,13 @@ export function IntakeView({
         <Card>
           <Row>
             <CardTitle>{note?.label ?? "Support report"}</CardTitle>
-            <Tag color={C.green}>{noteChars} chars</Tag>
+            <Tag>customer impact</Tag>
           </Row>
           <textarea
             aria-label="Support note evidence"
             value={note?.content ?? ""}
             onChange={(event) => updateNote(event.target.value)}
-            style={{
-              background: C.bg,
-              border: `1px solid ${C.border}`,
-              borderRadius: 8,
-              padding: 11,
-              fontFamily: FONT.sans,
-              fontSize: 12.5,
-              lineHeight: 1.6,
-              overflow: "auto",
-              color: C.muted2,
-              resize: "vertical",
-              minHeight: 154,
-              outline: "none",
-            }}
+            style={{ ...evidenceTextareaStyle, fontFamily: FONT.sans, fontSize: 12.5, lineHeight: 1.6, color: C.ink2 }}
           />
         </Card>
       </div>
@@ -395,17 +345,17 @@ export function IntakeView({
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          marginTop: 24,
+          marginTop: 22,
           background: C.panelAlt,
           border: `1px solid ${C.border2}`,
-          borderRadius: 12,
+          borderRadius: 0,
           padding: "16px 20px",
         }}
       >
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 14, fontWeight: 600 }}>Dispatch the swarm</div>
-          <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>
-            5 specialist agents analyze this edited packet in parallel — no upload leaves the browser before Run.
+          <div style={{ fontSize: 14, fontWeight: 600, color: C.ink }}>Dispatch the swarm</div>
+          <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>
+            5 specialist agents analyze this edited packet in parallel — nothing leaves the browser before Run.
           </div>
         </div>
         <button
@@ -415,20 +365,20 @@ export function IntakeView({
           style={{
             border: "none",
             cursor: canRun ? "pointer" : "not-allowed",
-            fontSize: 14,
+            fontSize: 13.5,
             fontWeight: 600,
-            color: C.ink,
-            background: `linear-gradient(135deg,${C.orange},${C.orangeDeep})`,
-            padding: "13px 22px",
-            borderRadius: 9,
-            boxShadow: "0 4px 18px rgba(251,90,60,.3)",
+            color: C.bg,
+            background: C.accent,
+            padding: "12px 20px",
+            borderRadius: 0,
             display: "flex",
             alignItems: "center",
             gap: 9,
-            opacity: canRun ? 1 : 0.55,
+            opacity: canRun ? 1 : 0.5,
+            transition: "background .15s",
           }}
         >
-          Run incident analysis <span style={{ fontSize: 16 }}>→</span>
+          Run incident analysis <span style={{ fontSize: 15 }}>→</span>
         </button>
       </div>
     </main>
@@ -436,13 +386,39 @@ export function IntakeView({
 }
 
 // ---- small shared primitives ----
+const ghostButtonStyle: React.CSSProperties = {
+  border: `1px solid ${C.borderBtn}`,
+  cursor: "pointer",
+  fontSize: 11,
+  fontWeight: 500,
+  color: C.ink2,
+  background: C.panelAlt,
+  padding: "8px 12px",
+  borderRadius: 0,
+  fontFamily: FONT.mono,
+  transition: "border-color .15s, color .15s",
+};
+
+const evidenceTextareaStyle: React.CSSProperties = {
+  background: C.inset,
+  border: `1px solid ${C.border}`,
+  borderRadius: 0,
+  padding: 11,
+  fontFamily: FONT.mono,
+  overflow: "auto",
+  color: C.muted,
+  resize: "vertical",
+  minHeight: 154,
+  outline: "none",
+};
+
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
     <div
       style={{
-        fontSize: 11,
+        fontSize: 10,
         fontWeight: 600,
-        letterSpacing: ".1em",
+        letterSpacing: ".14em",
         color: C.faint,
         fontFamily: FONT.mono,
         marginBottom: 12,
@@ -459,8 +435,8 @@ function Card({ children }: { children: React.ReactNode }) {
       style={{
         background: C.panel,
         border: `1px solid ${C.border2}`,
-        borderRadius: 12,
-        padding: 14,
+        borderRadius: 0,
+        padding: 13,
         display: "flex",
         flexDirection: "column",
         gap: 11,
@@ -474,17 +450,17 @@ function Row({ children }: { children: React.ReactNode }) {
   return <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>{children}</div>;
 }
 function CardTitle({ children }: { children: React.ReactNode }) {
-  return <span style={{ fontSize: 12, fontWeight: 600, color: C.text2 }}>{children}</span>;
+  return <span style={{ fontSize: 12, fontWeight: 600, color: C.ink2 }}>{children}</span>;
 }
-function Tag({ color, children }: { color: string; children: React.ReactNode }) {
+function Tag({ children }: { children: React.ReactNode }) {
   return (
     <span
       style={{
         fontSize: 10,
         fontFamily: FONT.mono,
-        color,
-        border: `1px solid ${color}55`,
-        borderRadius: 4,
+        color: C.muted,
+        border: `1px solid ${C.chipBorder}`,
+        borderRadius: 0,
         padding: "2px 6px",
       }}
     >
@@ -492,7 +468,7 @@ function Tag({ color, children }: { color: string; children: React.ReactNode }) 
     </span>
   );
 }
-function SummaryRow({ label, count, color }: { label: string; count: string; color: string }) {
+function SummaryRow({ label, count }: { label: string; count: string }) {
   return (
     <div
       style={{
@@ -501,13 +477,13 @@ function SummaryRow({ label, count, color }: { label: string; count: string; col
         gap: 10,
         background: C.panelAlt,
         border: `1px solid ${C.border}`,
-        borderRadius: 8,
+        borderRadius: 0,
         padding: "9px 11px",
       }}
     >
-      <span style={{ width: 7, height: 7, borderRadius: 2, background: color, flex: "none" }} />
-      <span style={{ flex: 1, fontSize: 12, color: C.text2, fontFamily: FONT.mono }}>{label}</span>
-      <span style={{ fontSize: 12, fontWeight: 600, color: C.text, fontFamily: FONT.mono }}>{count}</span>
+      <span style={{ width: 5, height: 5, borderRadius: "50%", background: C.faint, flex: "none" }} />
+      <span style={{ flex: 1, fontSize: 12, color: C.ink2, fontFamily: FONT.mono }}>{label}</span>
+      <span style={{ fontSize: 12, fontWeight: 600, color: C.ink, fontFamily: FONT.mono }}>{count}</span>
     </div>
   );
 }

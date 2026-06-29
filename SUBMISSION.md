@@ -3,10 +3,11 @@
 ## Project Description
 
 Incident Lens is a multimodal incident-response swarm powered by `gemma-4-31b`
-on Cerebras. It turns a fake but realistic checkout outage packet - dashboard
-screenshot, payment-service logs, runbook snippet, and support notes - into an
-evidence-backed action plan with visible specialist-agent work and latency
-metrics.
+on Cerebras. It turns fake but realistic incident packets - dashboard
+screenshots, service logs, runbook snippets, and support notes - into
+evidence-backed action plans with visible specialist-agent work and latency
+metrics. Bundled samples cover checkout payments, API gateway TLS, auth replica
+lag, search indexing, and analytics freshness incidents.
 
 The app is a local demo workspace, not a hosted production service. With
 `CEREBRAS_API_KEY` configured, it calls Gemma 4 on Cerebras live and labels the
@@ -74,7 +75,7 @@ labeled `tokens_estimated` instead of presented as provider-reported numbers.
 | Path | Role |
 | --- | --- |
 | `lib/types.ts` | Canonical incident-packet schema and NDJSON streaming event protocol |
-| `lib/sampleIncident.ts` | Fake checkout-failure incident packet and intake display data |
+| `lib/sampleIncident.ts` | Bundled fake incident packets and intake display data |
 | `lib/agents.ts` | Specialist and Commander prompt construction |
 | `lib/cerebras.ts` | Server-only Cerebras chat-completions streaming client |
 | `lib/commander.ts` | Commander JSON parsing into the typed action plan |
@@ -125,7 +126,7 @@ Open `http://localhost:3009` and click `Run incident analysis`.
   narrating it.
 - Keep `.env`, terminal output, shell history, browser devtools, and private
   folders out of frame.
-- Use only the bundled fake incident packet; do not introduce real outage data.
+- Use only bundled fake incident packets; do not introduce real outage data.
 - When showing Speed, say the Cerebras side uses the completed run's measured
   per-agent latency in live mode, while the GPU baseline is simulated unless
   runtime code has been changed and verified against a real provider.

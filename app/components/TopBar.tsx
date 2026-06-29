@@ -21,8 +21,10 @@ export function TopBar({
   mode: RunMode | null;
   model?: string;
 }) {
-  // Status dot reflects the actual run state, not a permanent "connected" green.
-  const dotColor = mode === "live" ? C.green : mode === "demo" ? C.amber : C.faint2;
+  // Online dot stays on the single accent once a run has happened; faint while
+  // idle so it never implies live inference before the swarm has run.
+  const online = mode === "live" || mode === "demo";
+  const dotColor = online ? C.accent : C.faint;
   const dotTitle = mode === "live" ? "live inference" : mode === "demo" ? "demo playback" : "idle — no run yet";
   const modelLabel = model || "gemma-4-31b";
   return (
@@ -34,8 +36,7 @@ export function TopBar({
         gap: 20,
         padding: "13px 22px",
         borderBottom: `1px solid ${C.border}`,
-        background: "rgba(10,12,16,.7)",
-        backdropFilter: "blur(8px)",
+        background: C.headerBg,
         position: "sticky",
         top: 0,
         zIndex: 20,
@@ -46,18 +47,18 @@ export function TopBar({
           style={{
             width: 26,
             height: 26,
-            borderRadius: 7,
-            background: `linear-gradient(135deg,${C.orange},${C.orangeDeep})`,
+            borderRadius: 0,
+            background: "#16181d",
+            border: `1px solid ${C.chipBorder}`,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            boxShadow: "0 0 14px rgba(255,122,69,.35)",
           }}
         >
-          <div style={{ width: 11, height: 11, border: `2px solid ${C.ink}`, borderRadius: "50%" }} />
+          <div style={{ width: 10, height: 10, border: `1.5px solid ${C.accent}`, borderRadius: "50%" }} />
         </div>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: "-.01em", lineHeight: 1 }}>Incident Lens</div>
+          <div style={{ fontSize: 14.5, fontWeight: 600, letterSpacing: "-.01em", lineHeight: 1 }}>Incident Lens</div>
           <div style={{ fontSize: 10, color: C.faint, fontFamily: FONT.mono, letterSpacing: ".02em", marginTop: 3 }}>
             multimodal incident-response swarm
           </div>
@@ -68,9 +69,10 @@ export function TopBar({
         style={{
           display: "flex",
           gap: 2,
-          background: C.panelAlt,
-          border: `1px solid ${C.border}`,
-          borderRadius: 9,
+          marginLeft: 14,
+          background: "#101116",
+          border: `1px solid ${C.border2}`,
+          borderRadius: 0,
           padding: 3,
         }}
       >
@@ -95,36 +97,33 @@ export function TopBar({
             display: "flex",
             alignItems: "center",
             gap: 7,
-            background: C.panelAlt,
-            border: `1px solid ${C.border}`,
-            borderRadius: 7,
+            background: "#101116",
+            border: `1px solid ${C.border2}`,
+            borderRadius: 0,
             padding: "6px 11px",
           }}
         >
-          <span
-            title={dotTitle}
-            style={{ width: 7, height: 7, borderRadius: "50%", background: dotColor, boxShadow: `0 0 7px ${dotColor}` }}
-          />
-          <span style={{ color: C.text2, fontWeight: 500 }}>{modelLabel}</span>
-          <span style={{ color: C.faint4 }}>on</span>
-          <span style={{ color: C.orange, fontWeight: 600 }}>Cerebras</span>
+          <span title={dotTitle} style={{ width: 6, height: 6, borderRadius: "50%", background: dotColor }} />
+          <span style={{ color: C.ink2, fontWeight: 500 }}>{modelLabel}</span>
+          <span style={{ color: C.faint2 }}>on</span>
+          <span style={{ color: C.ink, fontWeight: 500 }}>Cerebras</span>
         </div>
         <div
           style={{
-            background: C.panelAlt,
-            border: `1px solid ${C.border}`,
-            borderRadius: 7,
+            background: "#101116",
+            border: `1px solid ${C.border2}`,
+            borderRadius: 0,
             padding: "6px 11px",
-            minWidth: 104,
+            minWidth: 100,
             textAlign: "right",
           }}
         >
-          <span style={{ color: C.green, fontWeight: 600, fontSize: 13 }}>{aggTokps}</span>
+          <span style={{ color: C.ink, fontWeight: 600, fontSize: 12.5 }}>{aggTokps}</span>
           <span style={{ color: C.faint }}> tok/s</span>
         </div>
-        <div style={{ background: C.panelAlt, border: `1px solid ${C.border}`, borderRadius: 7, padding: "6px 11px" }}>
-          <span style={{ color: C.faint }}>⏱ </span>
-          <span style={{ color: C.text2, fontWeight: 600 }}>{elapsed}s</span>
+        <div style={{ background: "#101116", border: `1px solid ${C.border2}`, borderRadius: 0, padding: "6px 11px" }}>
+          <span style={{ color: C.faint }}>elapsed </span>
+          <span style={{ color: C.ink2, fontWeight: 600 }}>{elapsed}s</span>
         </div>
       </div>
     </header>
@@ -139,11 +138,11 @@ function Tab({ on, onClick, children }: { on: boolean; onClick: () => void; chil
         border: "none",
         cursor: "pointer",
         fontSize: 12,
-        fontWeight: 600,
+        fontWeight: 500,
         padding: "6px 13px",
-        borderRadius: 6,
-        background: on ? "#1c2230" : "transparent",
-        color: on ? "#ffffff" : "#7a8294",
+        borderRadius: 0,
+        background: on ? "#1e2027" : "transparent",
+        color: on ? C.ink : "#7a808a",
         transition: "all .15s",
       }}
     >
